@@ -20,6 +20,7 @@ Base genérica de ferramentas, regras e método para **decompilar e portar jogos
 | `launcher/` | `ps2launcher.py`, o protótipo em Python do launcher |
 | `tools/` | Ferramentas genéricas: ISO (`extract_iso.py`), contêiner `fpk`, `V3a`/LHA, texturas `zim`, módulos IOP, scripts do Ghidra (`tools/ghidra/`), ciclo de recompilação, build (`build.ps1`), medição (`perf_run.ps1`), gráficos e regressão de imagem |
 | `docs/` | **[Guia de port](docs/porting-playbook.md)** (do dump ao jogo rodando, para qualquer jogo), [Arquitetura](docs/ARCHITECTURE.md), ferramentas instaladas, projetos similares, aspectos legais |
+| `docs/runtime-env.md` | [Variáveis de ambiente `PS2X_*` do runtime](docs/runtime-env.md): valores, padrão, custo, backend e o que o launcher expõe |
 | `roteiro-video.md` | Roteiro de um vídeo de aprendizado sobre o processo, com o porquê de cada decisão |
 
 ## Fluxo (resumo)

@@ -76,6 +76,8 @@ Use o pad virtual (`PS2X_PAD_SCRIPT`, `<jogo>/pad_scripts/*.txt`) para chegar se
    `PS2X_GUEST_CLOCK_ONLY=1` (o tempo do jogo não depende do PC) e capturas em vsyncs fixos (`PS2X_SHOT_DIR`).
 2. **Oráculo do fluxo do GS:** `PS2X_GS_STREAM_HASH=<arquivo>` grava um hash por vsync de tudo que entra no GS.
    Duas rodadas devem dar o mesmo md5; uma otimização que não deve mudar a imagem não pode mudá-lo.
+   `tools/gs_oracle.ps1 -Tag X -Exe ... -PadScript ... -Env "...;PS2X_GUEST_CLOCK_ONLY=1" -Expect <md5> -Lines <n>`
+   faz as rodadas, compara e devolve código 0/1 (dá para usar antes de cada commit).
 3. **Regressão de imagem:** `tools/image_regress.py REF CAND` compara pastas de capturas (PSNR por quadro).
 4. **Medição:** `tools/perf_run.ps1 -Tag X -Exe ... -PadScript ... -Env "..."` grava tempo, vsync/s, CPU, RAM,
    GPU e o CSV de FPS em `<jogo>/logs/perf/`; `tools/report_charts.py` e `tools/profile_report.py` fazem os
