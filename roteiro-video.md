@@ -308,6 +308,7 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 | Ritmo do jogo (01/12) | Ghidra: 2 vsyncs por quadro pedidos na inicialização; fator de tempo calculado pelos vsyncs do quadro | A 50 Hz o teto é 25; 30 exige vídeo a 60 Hz |
 | 30 quadros/s na cena 3D (01/12) | A 60 Hz: 49 -> 54,5 (memória e mutex) -> 56,6 (código gerado) -> 59,95 vsync/s (um vsync de folga para o VU1); oráculo idêntico | Depois de cada corte, medir de novo: o gargalo muda de lugar |
 | Velocidade a 60 Hz (01/12) | Divisor do tempo medido em 50; o jogo tem caminho NTSC/480p que usa 60; o port troca só o argumento da função | 59,94 vsync/s = 30 quadros/s na velocidade certa (uma cena) |
+| Rota longa e o JR (01/12) | Trecho perto do mar a 2-5 vsync/s; o JR do VU1 lia o VI antigo (regra só dos desvios condicionais, conferida no PCSX2) e o microprograma estragava uma constante | Rota longa a 30,00 quadros/s no modo normal; uma cena curta não prova o jogo |
 
 ## Apêndice B — Glossário rápido (cards na tela)
 **ELF** · **R5900/EE** · **MMI** · **IOP / IRX** · **ISO9660** · **crt0** · **syscall** · **stripped** · **RTTI** · **LZSS/Huffman** · **GS (Graphics Synthesizer)** · **VU (Vector Unit)** · **Recompilação estática** · **Spike** · **Matching decomp**
@@ -329,6 +330,7 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 - ❌ Começar o backend de GPU desenhando triângulos → ✅ primeiro um backend que só **apresenta** o quadro da CPU pela GPU: prova a camada nova sem poder mudar a imagem, e testado num programa isolado em vez do build de 14 min.
 - ❌ Na janela, a cor do selo "experimental" saía cinza → ✅ no egui a cor gravada no texto já formatado (galley) vence a cor passada na hora de desenhar; montar o texto já com a cor final. Só a captura de tela mostrou isso.
 - ❌ Esperar o build "acabar" parado → ✅ escrever pad virtual, medidor de FPS, patches, launcher e roteiro enquanto compila (regra 9).
+- ❌ Comemorar 30 quadros numa cena de 2 segundos → ✅ uma rota longa achou um trecho a 2 vsync/s. E o "problema de desempenho" era um bug de correção: um pulo para o endereço errado fazia o chip girar em vão.
 - ❌ "O travamento é intermitente: rodei 9 vezes e não reproduziu" → ✅ as rodadas nem chegavam ao ponto do problema. Teste que não alcança o cenário não prova nada.
 - ❌ "Está preso esperando um semáforo" → ✅ era a espera normal de vsync; o `pc` do heartbeat só mostrava quem foi dormir. Faltava ver todas as threads e quem sinalizava.
 - ❌ Rodar o jogo a cada hipótese → ✅ o usuário cobrou, com razão. Ler o código no Ghidra respondeu em minutos o que horas de tentativa não responderam. Executar é para confirmar, não para descobrir.
@@ -559,3 +561,14 @@ Um detalhe que quase estragou tudo: descobri no meio do caminho que o meu build 
 
 **O conserto.** Eu podia simplesmente escrever 60 na memória. Não fiz: o mesmo "modo" também ajusta tempos que o jogo guarda em quadros. Então o meu código só troca o *argumento* da função: quando o jogo pede "PAL" e o port roda a 60 Hz, ele entrega "NTSC", e o jogo faz o resto sozinho, por um caminho que os próprios desenvolvedores escreveram. São poucas linhas, num arquivo específico deste jogo. Resultado: 59,94 vsyncs por segundo, 30 quadros, e o aviso de chamada e a caixa de diálogo agora aparecem alguns quadros "mais tarde", que é exatamente o certo quando o relógio do jogo volta a bater com o do mundo. O que ainda não conferi: os vídeos pré-gravados e o resto do jogo a 60 Hz. [TELA: lado a lado 50 Hz x 60 Hz ajustado]
 
+## Rodada 17: o pulo que voltava no tempo
+
+**A medida que desmentiu a festa.** Os 30 quadros eram de uma cena de dois segundos. Escrevi uma rota longa para o gamepad virtual (andar, girar a câmera, passar pelo cais, pelos contêineres, pelo portão) e medi tudo. Num trecho perto do mar o jogo caía para **2 a 5 vsyncs por segundo** por mais de dois minutos. Primeiro conferi se não era culpa das capturas (elas deixam a placa de vídeo mais lenta): sem capturas, e no modo normal, o trecho travava igual, nos mesmos vsyncs. Era real. [TELA: gráfico da rota com o buraco no meio]
+
+**Quem estava gastando.** Liguei o amostrador na thread do chip vetorial (VU1): quase todo o tempo estava executando microprogramas, não desenhando. Gravei as chamadas desse trecho e reproduzi fora do jogo: centenas de chamadas de um mesmo microprograma batiam no teto de 65.536 ciclos sem terminar. Num trecho normal, a mais longa tinha 3.394. [TELA: tabela "trecho rápido x lento"]
+
+**Por que não terminava.** Escrevi um desmontador pequeno para o microcódigo (o Ghidra que eu uso não entende o VU1). O laço percorre uma lista e só para quando acha um bit de "fim de lista", e esse bit vem de uma constante na memória do chip. No trecho lento, a constante tinha virado coordenada de vértice. Pus um vigia nessa posição: o envio de dados sempre gravava o valor certo; quem estragava era o próprio microprograma.
+
+**A causa.** Rastreei, instrução por instrução, a primeira chamada que deu errado. O código fazia "vi1 = 201" e, na instrução seguinte, "pule para vi1". O meu emulador pulava para o valor *anterior* de vi1, por uma regra real do chip: um desvio logo depois de uma conta inteira enxerga o valor velho. Só que essa regra vale para os desvios *condicionais*. Fui ao código do PCSX2 (só para ler) e lá está: a regra é aplicada aos desvios com condição e não ao "pule para o registrador". O pulo errado caía numa rotina que tratava lixo como lista e escrevia por cima da constante. [TELA: as duas instruções e o trecho do PCSX2]
+
+**O resultado.** Uma troca de duas linhas, no interpretador e no executor nativo. Na rota inteira, sem limitador, o pior segundo foi de 2 para 66,9 vsyncs por segundo. No modo normal, como o jogador usa: **60,01 vsyncs por segundo de média, 30,00 quadros**, pior segundo 59. O resumo digital da cena de teste continua idêntico. Lição: um número bom numa cena curta não é "o jogo roda bem"; e quando o defeito parece desempenho, pode ser um bug de correção fazendo o chip trabalhar à toa.
