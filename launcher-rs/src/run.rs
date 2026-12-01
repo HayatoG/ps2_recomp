@@ -337,6 +337,18 @@ mod tests {
         assert_eq!(env["PS2X_GS_VSYNC"], "1");
     }
 
+    #[test]
+    fn game_toml_video_hz_beats_region_default() {
+        // Um jogo PAL pode pedir 60 Hz no [run.env]; o ambiente do usuario continua vencendo.
+        let mut c = cfg();
+        c.run_env.insert("PS2X_VIDEO_HZ".into(), "60".into());
+        let env = build_env_with(&c, &RunOptions::default(), &no_env);
+        assert_eq!(env["PS2X_VIDEO_HZ"], "60");
+        let user = |k: &str| (k == "PS2X_VIDEO_HZ").then(|| "50".to_string());
+        let env = build_env_with(&c, &RunOptions::default(), &user);
+        assert!(!env.contains_key("PS2X_VIDEO_HZ"), "o ambiente do usuario deve vencer o game.toml");
+    }
+
     fn no_env(_: &str) -> Option<String> {
         None
     }
