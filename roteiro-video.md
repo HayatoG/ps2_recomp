@@ -300,6 +300,8 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 | Filtro CRT | Shader só na apresentação; `shot` idêntico com o filtro ligado | Gosto do jogador sem contaminar o oráculo |
 | Cache de arquivos em RAM | 180,9 s contra 179,4 s (~0,8%), espera de leitura 67 ms | Resultado nulo honesto: o SSD nunca foi o gargalo |
 | Threads, etapas 0-2 | Quase nenhuma sincronização na cena 3D (1 leitura de CSR por quadro); determinismo provado por hash do stream do GS | Viável, mas com VU1 em ~6% o plano foi reordenado: GS primeiro |
+| Retomada (30/11) | Docs corrigidos; relatório recalculado na mesma janela (3,06 -> 28,31, ~9,3x); commit base `e563698` fixado; `ghost.toml` versionado com caminhos relativos | Documentação que não bate com os dados vira resultado inventado sem querer |
+| Janela rosa (30/11) | O runtime pintava magenta ("sem quadro") porque o `hw` entregava um 64x64 empacotado a uma cópia que espera linhas de 640; o teclado só chegava a essa janela | Uma janela só, que recebe o teclado e encerra o jogo |
 
 ## Apêndice B — Glossário rápido (cards na tela)
 **ELF** · **R5900/EE** · **MMI** · **IOP / IRX** · **ISO9660** · **crt0** · **syscall** · **stripped** · **RTTI** · **LZSS/Huffman** · **GS (Graphics Synthesizer)** · **VU (Vector Unit)** · **Recompilação estática** · **Spike** · **Matching decomp**
@@ -341,6 +343,11 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 - ❌ "O cache de arquivos vai acelerar o carregamento" → ✅ 180,9 s contra 179,4 s: nenhum ganho nesta máquina com SSD. Contar o resultado nulo.
 - ❌ Dizer qual dos dois brilhos de holofote está certo → ✅ não sei qual é o comportamento do GS real; fica como pendência em vez de chute.
 - ❌ Primeira prova de determinismo falhou → ✅ a escolha do próximo prazo comparava instantes do host; comparar em ciclos deu hashes idênticos.
+- ❌ Atualizar o texto do relatório e esquecer os gráficos → ✅ o texto dizia 28,3 e o gráfico principal ainda mostrava 22,95; o número só vale quando texto, tabela e gráfico saem da mesma corrida.
+- ❌ Comparar um resultado numa janela com o baseline em outra → ✅ "9,6x" misturava duas janelas e dois cálculos; no mesmo recorte são ~9,3x. A diferença é pequena, mas eu preciso dizer.
+- ❌ Patch sem commit base escrito → ✅ três semanas depois o upstream já não aceitava o patch; fixar o hash do commit é parte do patch.
+- ❌ Conviver com uma segunda janela rosa porque "o jogo aparece na outra" → ✅ ela era um defeito: um quadro no formato errado, o teclado preso nela e o fechar da janela do jogo sem efeito. Quem apontou foi quem olhou a tela.
+- ❌ Corrigir o código do teclado sem testar (alterei o arquivo que parecia ser o do pad) → ✅ o teste mostrou botões intactos; o runtime lê o teclado em outro arquivo. Compilar sem erro não é funcionar.
 
 ## Rodada 7: licença, arquitetura e o plano para GPU, launcher e lojas
 
@@ -474,3 +481,26 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 **Erro 2: thread do VU1.** Separar o VU1 em thread deixou o jogo mais lento (4,3 contra ~25), porque o EE espera o VU1 a cada pacote. O PCSX2 evita isso fazendo o EE entregar o PATH1 direto ao GS e só esperar com a fila cheia. Isso é a próxima grande ideia (comparação em `ghost_pc/docs/pcsx2-comparison.md`).
 
 **Armadilha de build.** Reconfigurar o CMake pelo PowerShell gravou o prefixo de dependências em UTF-8, o ninja deixou de ver os headers e eu quase fiz um rebuild de 12 min. Configurar só pelo cmd.exe. Foi um erro meu, e consegui desfazer editando o `rules.ninja`.
+
+## Rodada 12: voltar depois de três semanas e conferir a própria papelada
+
+Antes de mexer em desempenho de novo, parei para conferir se o que eu tinha escrito batia com o que eu tinha medido. Não batia em tudo.
+
+**O que estava errado.** O README do jogo ainda dizia que ele não desenhava nada (quadro magenta). O relatório citava a medição nova no texto, mas o gráfico principal, a tabela de CPU e o nome do script de botões eram da corrida anterior. E o "9,6x" dividia um número de uma janela por um número de outra. Recalculei tudo a partir dos CSV: na mesma janela para todas as configurações, o ganho é de 3,06 para 28,31 vsync/s, cerca de 9,3x. [TELA: o gráfico antes e depois da correção]
+
+**Uma frase minha para retirar.** Na rodada 11 eu disse que o VU1 em thread ficou mais lento "porque o EE espera o VU1 a cada pacote". Isso é uma hipótese. O que está medido é a lentidão e a espera de ~168 ms por vsync; a causa continua desconhecida, e o próximo passo é rastrear com ETW.
+
+**Reprodutibilidade.** O patch sobre o PS2Recomp só aplica num commit específico, e eu não tinha escrito qual. Agora está escrito (`e563698`), e conferi que o commit mais novo do upstream não aceita o patch: 29 dos 57 arquivos que mudei também mudaram lá. A configuração do recompilador, que só existia na minha máquina com caminhos absolutos, entrou no repositório com caminhos relativos; ela tem só nomes e endereços. Conferi com um script que ela diz o mesmo que a original, fora os caminhos; rodar o recompilador com ela ainda é `[PREENCHER]`.
+
+**Por que isso importa agora.** Os repositórios viraram públicos. Quem clonar precisa conseguir repetir, e não pode ler um número que eu não sustento.
+
+## Rodada 13: a janela rosa
+
+**O sintoma.** O jogo abria em duas janelas: uma com a imagem e outra inteira rosa. [TELA: as duas janelas lado a lado]
+
+**A causa.** O rosa é de propósito: é a cor que o runtime usa para dizer "não tenho quadro nenhum para mostrar". No modo com GPU, quem desenha é uma janela própria, e a janela antiga continuava aberta esperando uma imagem. O backend até mandava um quadrinho preto de 64x64 para ela, só que com as linhas coladas, enquanto o outro lado esperava linhas de 640 pixels. A cópia falhava e a janela pintava rosa. O pior estava escondido: o teclado só era lido pela janela rosa, e fechar a janela do jogo apenas a escondia, com o processo vivo.
+
+**A decisão.** Podia desenhar o jogo dentro da janela antiga, mas ela pertence a outra thread e a outra API gráfica; misturar as duas é receita de travamento mútuo. Preferi o caminho chato e seguro: a janela do jogo passa a ser a única visível, a antiga fica escondida, e o teclado e o botão de fechar da janela do jogo são repassados ao runtime. Uma variável de ambiente traz as duas de volta para depurar.
+
+**Como conferi.** Um script abre o jogo, conta as janelas visíveis, envia X, Enter e seta somente para a janela do jogo, lê no log o que o jogo recebeu e fecha a janela. Na primeira tentativa o teclado não chegou: eu tinha alterado o arquivo errado. Na segunda, os três botões chegaram e o processo saiu normalmente. [TELA: o log do pad mudando a cada tecla]
+
