@@ -3,7 +3,8 @@
   Dirige uma instancia do PCSX2 como referencia: captura a janela e aperta teclas em tempos definidos.
 
 .DESCRIPTION
-  Cada passo e "<segundos> <acao>", em um arquivo de texto. Acoes: shot <nome> | key <VK decimal> | quit.
+  Cada passo e "<segundos> <acao>", em um arquivo de texto. Acoes: shot <nome> | key <VK decimal> | hold <VK decimal> <ms> | quit.
+  hold segura a tecla (ex.: analogico ligado ao teclado no PCSX2) e nao conta no tempo do roteiro.
   VK comuns: X=88, Return=13, Up=38, Down=40, Left=37, Right=39.
   Nao abre nem altera arquivos do jogo. As capturas vao para -ShotDir (fora do git) e o log para -LogFile.
 
@@ -77,7 +78,7 @@ function Save-Shot([string] $Name) {
     $graphics.Dispose(); $bitmap.Dispose()
 }
 
-function Send-Key([int] $VirtualKey) {
+function Send-Key([int] $VirtualKey, [int] $HoldMs = 120) {
     $handle = Get-GameWindow
     if ([Win]::GetForegroundWindow() -ne $handle) { [Win]::Focus($handle) }
     Start-Sleep -Milliseconds 100
@@ -87,7 +88,7 @@ function Send-Key([int] $VirtualKey) {
         return $false
     }
     [Win]::keybd_event([byte]$VirtualKey, 0, 0, [UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 120
+    Start-Sleep -Milliseconds $HoldMs
     [Win]::keybd_event([byte]$VirtualKey, 0, 2, [UIntPtr]::Zero)
     return $true
 }
@@ -102,6 +103,7 @@ foreach ($row in Get-Content $Script -Encoding UTF8) {
     switch ($parts[1]) {
         'shot' { Save-Shot $parts[2]; Write-Log "shot $($parts[2])" }
         'key' { if (Send-Key ([int]$parts[2])) { Write-Log "key $($parts[2])" } }
+        'hold' { if (Send-Key ([int]$parts[2]) ([int]$parts[3])) { Write-Log "hold $($parts[2]) $($parts[3]) ms" } }
         'quit' { Write-Log 'quit'; return }
         default { throw "acao desconhecida: $($parts[1])" }
     }

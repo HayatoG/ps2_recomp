@@ -72,8 +72,9 @@ se via. `vfs_cache_mb` vale em qualquer perfil.
 | avancado: `d3d11` | backend ROV (lento) | ~7 |
 | avancado: `hw-serial` | o hw antigo, na thread do jogo | menor que `hw` |
 
-Ressalvas do `hw`: pequenas diferencas visuais (ex.: brilho de holofote) e capturas de tela pretas
-sem `--hw-cpuframe` (`PS2X_GS_HW_CPUFRAME=1`; so para capturas/regressao; lento).
+Capturas do `hw` (`shot` no script do gamepad): desde 01/12 saem da propria GPU, sem custo extra.
+`--hw-cpuframe` (`PS2X_GS_HW_CPUFRAME=1`) compoe o quadro na CPU com a memoria local sincronizada a cada
+quadro; so para regressao, lento.
 
 **Fallback hw -> cpu-thread:** se o `hw` nao iniciar, o runtime escreve `[gs-hw] ... using cpu` no log
 do jogo e segue na CPU (lento). O launcher le o log (8 s depois de abrir, ao fim e na checagem da

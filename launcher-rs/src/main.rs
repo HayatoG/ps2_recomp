@@ -52,8 +52,7 @@ OPCOES:
 
 RENDERIZADORES (--renderer / renderer =):
     hw          GS por hardware D3D11 em thread propria, o mais rapido (30 quadros/s na cena 3D
-                com video a 60 Hz). Capturas de tela saem pretas sem --hw-cpuframe (so para
-                regressao, lento). Se nao iniciar, o log do jogo traz '[gs-hw] ... using cpu'
+                com video a 60 Hz). Se nao iniciar, o log do jogo traz '[gs-hw] ... using cpu'
                 (o launcher avisa) -> use cpu-thread.
     cpu-thread  GS em thread + rasterizacao em faixas; alternativa segura, mais lenta.
     cpu         CPU serial puro; referencia para comparar imagens, lento.
