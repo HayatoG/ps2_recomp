@@ -101,6 +101,7 @@ Defeitos de emulação já resolvidos (procure primeiro por eles):
 | Franjas verde/magenta em sprites | UV de sprite arredondado errado na matriz de cor PSMT8 | `visual-glitches.md` |
 | Brilho fraco em luzes/halos | mistura do GS `Cd·Ad/128` (fator até 2,0) não cabe na mistura fixa do D3D: calcular no shader | `gs-hw-backend.md` 2.2 |
 | Texturas trocadas, geometria faltando ou solta no céu | `DIRECT` do VIF1 cortado entre blocos de DMA tratado como continuação de imagem; o GIF precisa de estado por caminho | `visual-glitches.md` |
+| Menus/HUD sumindo e voltando, "animação que se repete" | limite arbitrário de tags na cadeia de DMA descartando o fim da lista de desenho | `visual-glitches.md` |
 | Capturas pretas no renderizador de GPU | captura lida do lado da CPU; ler a superfície exibida da GPU | `gs-hw-backend.md` 2.4 |
 
 ## 7. Ritmo, 60 Hz e desempenho

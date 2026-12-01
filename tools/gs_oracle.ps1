@@ -12,7 +12,7 @@
 .EXAMPLE
   ..\tools\gs_oracle.ps1 -Tag oracle_x -Exe work\...\ps2EntryRunner.exe -ExeArgs work\SLES_530.20 `
      -PadScript pad_scripts\profile_scene3d.txt -Env "PS2X_GS=hw;PS2X_TARGET_FPS=0;PS2X_GUEST_CLOCK_ONLY=1" `
-     -Expect f4e6cffd993a215d2508ecc295bf2de5 -Lines 8400
+     -Expect <md5-de-referencia> -Lines 8400
 #>
 param(
     [Parameter(Mandatory)][string]$Exe,

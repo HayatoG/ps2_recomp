@@ -310,6 +310,7 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 | Velocidade a 60 Hz (01/12) | Divisor do tempo medido em 50; o jogo tem caminho NTSC/480p que usa 60; o port troca só o argumento da função | 59,94 vsync/s = 30 quadros/s na velocidade certa (uma cena) |
 | Rota longa e o JR (01/12) | Trecho perto do mar a 2-5 vsync/s; o JR do VU1 lia o VI antigo (regra só dos desvios condicionais, conferida no PCSX2) e o microprograma estragava uma constante | Rota longa a 30,00 quadros/s no modo normal; uma cena curta não prova o jogo |
 | Franjas verde/magenta (01/12) | Matriz de cor do fim do quadro lê o buffer de 32 bits como PSMT8, 3 linhas de texel por linha; UV de sprite truncado e amostrado no centro do pixel lia o byte errado | Regra exata do GS nos dois renderizadores; igual ao PCSX2; oráculo idêntico |
+| Menu reiniciando (01/12) | Estado do menu parado no jogo; quadro sem menu com sempre 3240 desenhos; cadeia de DMA limitada a 4096 tags no runtime | Limite que descarta em silêncio vira defeito visual; manter só proteção contra laço, com aviso |
 | Halo e água do cais (01/12) | Halo: mistura `Cd·Ad` (fator até 2,0) aproximada pela mistura fixa do D3D; água/árvores: VIF1 inventava tag GIF ao continuar `DIRECT` cortado | Mistura no shader; VIF lembra só o resto do `DIRECT` e o GIF guarda o estado da tag; PCSX2 em software como árbitro |
 
 ## Apêndice B — Glossário rápido (cards na tela)
@@ -372,6 +373,7 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 - ❌ Mandar teclas para o emulador com o usuário fora, confiando que a janela estaria na frente → ✅ a ferramenta agora confere o primeiro plano antes de cada tecla e captura pela própria janela; na primeira tentativa ela pulou as teclas em vez de digitar no navegador.
 - ❌ Escrever na documentação que "a CPU está certa" por causa de uma linha de configuração de outro projeto → ✅ a referência de software mostrou que o halo forte era o certo, mas pelo motivo errado; a causa era uma conta de mistura.
 - ❌ Achar que o defeito só aparecia na GPU porque as capturas de teste estavam limpas → ✅ as capturas sincronizavam tudo; capturas lidas da própria tela mostraram que a CPU desenhava igual.
+- ❌ Procurar na lógica do jogo um menu que "fechava sozinho" (cartão, controle, relógio de demonstração) → ✅ um rastreio mostrou o estado parado; o defeito era a lista de desenho cortada pelo runtime.
 - ❌ Deixar desligada uma correção "porque muda a imagem" → ✅ ela mudava a imagem porque outra peça (o VIF) entregava dados inventados; corrigida a peça, a correção virou o padrão.
 
 ## Rodada 7: licença, arquitetura e o plano para GPU, launcher e lojas
@@ -636,3 +638,15 @@ Um detalhe que quase estragou tudo: descobri no meio do caminho que o meu build 
 **Como medimos.** Reproduzimos três gravações da GPU e comparamos com o renderizador de CPU (PSNR, quanto maior, mais parecido). Em 1x nada mudou. No quadro exibido em 2x: 28,11 para 31,04, 31,83 para 36,33 e 27,09 para 30,31 dB; em 4x: 26,51 para 28,85, 30,62 para 34,08 e 25,66 para 28,45 dB. A referência é a CPU em 1x, então o número não mede "quão nítido ficou": mede se a imagem ampliada parou de se afastar da certa. [PREENCHER: avaliação visual jogando]
 
 **Um susto de processo.** A sessão de trabalho caiu no meio de uma depuração e deixou linhas temporárias de diagnóstico no código. Antes de publicar: tirar as linhas, recompilar e refazer o oráculo e as comparações.
+
+## Rodada 23: o menu que não parava de abrir
+
+**O relato.** "A animação do menu fica se repetindo o tempo todo." No menu principal e no de pausa, botões, textos, logo e anéis sumiam um a um e voltavam. [TELA: capturas lado a lado, port e PCSX2]
+
+**O que eu suspeitei, e errei.** Memory card reportando cartão novo, controle desconectando, o relógio da demonstração automática, uma animação que não respeitava o laço. Todas eram histórias sobre o jogo "fechar o menu". Desligar thread do VU, colisão nativa, GPU ou 60 Hz não mudava nada, e um executável de um mês antes já tinha o defeito.
+
+**A virada.** Em vez de continuar lendo código do jogo, perguntamos ao próprio jogo: um rastreio mostrou que o estado do menu ficava parado e a janela 100% aberta enquanto ela sumia da tela. O jogo não estava fechando nada. Então fomos ao outro lado: a lista de desenhos de um quadro com menu e de um sem. O quadro sem menu terminava no meio do fundo, sempre com o mesmo número de desenhos. [TELA: contagem de desenhos por quadro]
+
+**A causa.** O "carteiro" que leva a lista de desenho até o chip gráfico (a cadeia de DMA) tinha, no runtime, um limite de 4096 pacotes. O PS2 não tem esse limite. O fundo de hexágonos do menu vem primeiro; quando ele crescia, o menu ficava depois do corte e era jogado fora em silêncio. A "animação" era a linha de corte andando. A correção é de poucas linhas: o limite virou só uma proteção contra laço infinito, e agora avisa no log. [TELA: antes e depois]
+
+**Lição.** Um limite "de segurança" que descarta trabalho sem avisar é um defeito esperando um cenário. E o sintoma pode contar a história errada: parecia lógica de animação, era transporte de dados.
