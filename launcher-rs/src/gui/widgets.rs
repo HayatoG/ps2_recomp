@@ -14,6 +14,23 @@ pub fn heading(ui: &mut Ui, text: &str) {
     ui.label(RichText::new(text).font(theme::semibold(size::HEADING)).color(P.muted));
 }
 
+/// Linha fina que separa grupos.
+pub fn group_separator(ui: &mut Ui) {
+    ui.add_space(16.0);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().rect_filled(r, 0.0, P.line);
+}
+
+/// Titulo de grupo da aba Imagem: linha fina de separacao (menos no primeiro) e titulo maior.
+pub fn group_title(ui: &mut Ui, text: &str, first: bool) {
+    if !first {
+        group_separator(ui);
+    }
+    ui.add_space(8.0);
+    ui.label(RichText::new(text).font(theme::semibold(size::CARD_TITLE)).color(P.ink));
+    ui.add_space(2.0);
+}
+
 pub fn note(ui: &mut Ui, text: &str, color: Color32) -> Response {
     ui.add(egui::Label::new(RichText::new(text).font(theme::body(size::NOTE)).color(color)).wrap())
 }

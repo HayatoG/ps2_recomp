@@ -60,6 +60,27 @@ function Get-DepState {
 }
 function Save-DepState { $s = Get-DepState; "$($s.LogLines) $($s.DepsBytes)" | Set-Content -Encoding ascii $stateFile }
 
+# O ninja so registra dependencias de header quando a saida de `cl /showIncludes` bate, byte a byte, com o
+# msvc_deps_prefix gravado na configuracao. Com o cl em outro idioma o prefixo tem acentos, entao o console
+# precisa estar na mesma pagina de codigo da configuracao. Retorna $null quando o prefixo e ASCII.
+function Get-DepsCodePage {
+    $rules = Join-Path $BuildDir 'CMakeFiles\rules.ninja'
+    if (-not (Test-Path $rules)) { return $null }
+    $latin1 = [Text.Encoding]::GetEncoding(28591)    # 1 byte = 1 caractere
+    $m = [regex]::Match($latin1.GetString([IO.File]::ReadAllBytes($rules)), 'msvc_deps_prefix = ([^\r\n]*)')
+    if (-not $m.Success -or $m.Groups[1].Value -notmatch '[^\x00-\x7F]') { return $null }
+    try { [void][Text.UTF8Encoding]::new($false, $true).GetString($latin1.GetBytes($m.Groups[1].Value)); return 65001 }
+    catch { return [int](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage').OEMCP }
+}
+
+# Objetos compilados sem nenhuma dependencia registrada nao refazem quando um header muda.
+function Get-ObjectsWithoutDeps {
+    # 2>&1 dentro do cmd: redirecionar no PowerShell 5.1 transforma o aviso do vcvars em erro terminante.
+    $query = 'call "{0}" >nul 2>&1 && cd /d "{1}" && "{2}" -t deps 2>&1' -f $Vcvars, $BuildDir, $Ninja
+    @(& cmd.exe /c $query | Select-String -Pattern '^(\S.*\.obj): #deps 0,' |
+        ForEach-Object { $_.Matches[0].Groups[1].Value })
+}
+
 # ---- lock ----
 $lockDir = Join-Path $GameDir 'work\BUILD.lock.d'
 $haveLock = $false
@@ -92,6 +113,13 @@ try {
     if ($Explain) { $flags += ' -d explain' }
     Log 'INFO' "build: dir=$BuildDir alvo=$Target ninja=$flags log=$log"
     $cmd = 'call "{0}" >nul && cd /d "{1}" && "{2}" {3} {4} 2>&1' -f $Vcvars, $BuildDir, $Ninja, $flags, $Target
+    $depsCp = Get-DepsCodePage
+    if ($depsCp) {
+        $originalEncoding = [Console]::OutputEncoding
+        [Console]::OutputEncoding = [Text.Encoding]::GetEncoding($depsCp)    # tambem troca a pagina do console
+        $cmd = "chcp $depsCp >nul && $cmd"
+        Log 'INFO' "pagina de codigo $depsCp (prefixo de dependencias com acentos)"
+    }
     $bt = [System.Diagnostics.Stopwatch]::StartNew()
     $starting = $false
     & cmd.exe /c $cmd | ForEach-Object {
@@ -110,10 +138,15 @@ try {
             Log 'INFO' 'ninja -t recompact feito'
         }
         Save-DepState
+        $blind = Get-ObjectsWithoutDeps
+        if ($blind.Count -gt 0) {
+            Log 'WARN' "$($blind.Count) objeto(s) sem dependencias de header registradas; apague-os e compile de novo (ex.: $($blind[0]))"
+        }
     }
     Log $(if ($code -eq 0) { 'INFO' } else { 'ERROR' }) ('build terminou: codigo={0} tempo={1:N1}s (total com espera {2:N1}s)' -f $code, $bt.Elapsed.TotalSeconds, $sw.Elapsed.TotalSeconds)
 }
 finally {
+    if ($originalEncoding) { [Console]::OutputEncoding = $originalEncoding }
     if ($haveLock) { Remove-Item -Recurse -Force $lockDir -ErrorAction SilentlyContinue; Log 'INFO' 'lock liberado' }
 }
 exit $code

@@ -300,11 +300,24 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 | Filtro CRT | Shader só na apresentação; `shot` idêntico com o filtro ligado | Gosto do jogador sem contaminar o oráculo |
 | Cache de arquivos em RAM | 180,9 s contra 179,4 s (~0,8%), espera de leitura 67 ms | Resultado nulo honesto: o SSD nunca foi o gargalo |
 | Threads, etapas 0-2 | Quase nenhuma sincronização na cena 3D (1 leitura de CSR por quadro); determinismo provado por hash do stream do GS | Viável, mas com VU1 em ~6% o plano foi reordenado: GS primeiro |
+| Retomada (30/11) | Docs corrigidos; relatório recalculado na mesma janela (3,06 -> 28,31, ~9,3x); commit base `e563698` fixado; `ghost.toml` versionado com caminhos relativos | Documentação que não bate com os dados vira resultado inventado sem querer |
+| Janela rosa (30/11) | O runtime pintava magenta ("sem quadro") porque o `hw` entregava um 64x64 empacotado a uma cópia que espera linhas de 640; o teclado só chegava a essa janela | Uma janela só, que recebe o teclado e encerra o jogo |
+| Medição de 30/11 | Executável de 05/11 caiu de 28,3 para ~22,5 vsync/s no mesmo PC; janela única 26,0; com limite de 60 no loop do host 29,2 (~14,6 quadros/s) | Repetir a base antes de comparar; medir com a configuração que o jogador usa |
+| Build cego a cabeçalhos (30/11) | 32 de 59 objetos do runtime sem dependências registradas: página de código do terminal diferente da configurada | Corrigir a ferramenta antes de confiar nas medições |
+| Thread do VU1 corrigida (01/12) | Cópia do resto do pacote DMA a cada UNPACK; 29,6 -> 49,2 vsync/s (~24,6 de 25 quadros/s), imagem idêntica | Medir quem chama o sistema, não só que a thread está fora do exe |
+| Ritmo do jogo (01/12) | Ghidra: 2 vsyncs por quadro pedidos na inicialização; fator de tempo calculado pelos vsyncs do quadro | A 50 Hz o teto é 25; 30 exige vídeo a 60 Hz |
+| 30 quadros/s na cena 3D (01/12) | A 60 Hz: 49 -> 54,5 (memória e mutex) -> 56,6 (código gerado) -> 59,95 vsync/s (um vsync de folga para o VU1); oráculo idêntico | Depois de cada corte, medir de novo: o gargalo muda de lugar |
+| Velocidade a 60 Hz (01/12) | Divisor do tempo medido em 50; o jogo tem caminho NTSC/480p que usa 60; o port troca só o argumento da função | 59,94 vsync/s = 30 quadros/s na velocidade certa (uma cena) |
+| Rota longa e o JR (01/12) | Trecho perto do mar a 2-5 vsync/s; o JR do VU1 lia o VI antigo (regra só dos desvios condicionais, conferida no PCSX2) e o microprograma estragava uma constante | Rota longa a 30,00 quadros/s no modo normal; uma cena curta não prova o jogo |
+| Franjas verde/magenta (01/12) | Matriz de cor do fim do quadro lê o buffer de 32 bits como PSMT8, 3 linhas de texel por linha; UV de sprite truncado e amostrado no centro do pixel lia o byte errado | Regra exata do GS nos dois renderizadores; igual ao PCSX2; oráculo idêntico |
+| Menu reiniciando (01/12) | Estado do menu parado no jogo; quadro sem menu com sempre 3240 desenhos; cadeia de DMA limitada a 4096 tags no runtime | Limite que descarta em silêncio vira defeito visual; manter só proteção contra laço, com aviso |
+| Halo e água do cais (01/12) | Halo: mistura `Cd·Ad` (fator até 2,0) aproximada pela mistura fixa do D3D; água/árvores: VIF1 inventava tag GIF ao continuar `DIRECT` cortado | Mistura no shader; VIF lembra só o resto do `DIRECT` e o GIF guarda o estado da tag; PCSX2 em software como árbitro |
 
 ## Apêndice B — Glossário rápido (cards na tela)
 **ELF** · **R5900/EE** · **MMI** · **IOP / IRX** · **ISO9660** · **crt0** · **syscall** · **stripped** · **RTTI** · **LZSS/Huffman** · **GS (Graphics Synthesizer)** · **VU (Vector Unit)** · **Recompilação estática** · **Spike** · **Matching decomp**
 
 ## Apêndice C — Erros e acertos para citar (a parte mais didática)
+- **Acerto:** procurar se o próprio jogo já resolve o problema antes de remendar memória. A versão europeia trazia o caminho de 60 Hz pronto; bastou pedir.
 - ❌ Offsets do `fpk` absolutos → ✅ relativos ao `data_start` (validar com todos os arquivos).
 - ❌ "`pth` começa com `pBAX`" (premissa de um agente) → ✅ `pBAX` é banco de sons; `pth` é outra coisa.
 - ❌ Engine "Sega/Production I.G." (não confirmado) → ✅ Cavia como desenvolvedora (fonte checada).
@@ -320,6 +333,7 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 - ❌ Começar o backend de GPU desenhando triângulos → ✅ primeiro um backend que só **apresenta** o quadro da CPU pela GPU: prova a camada nova sem poder mudar a imagem, e testado num programa isolado em vez do build de 14 min.
 - ❌ Na janela, a cor do selo "experimental" saía cinza → ✅ no egui a cor gravada no texto já formatado (galley) vence a cor passada na hora de desenhar; montar o texto já com a cor final. Só a captura de tela mostrou isso.
 - ❌ Esperar o build "acabar" parado → ✅ escrever pad virtual, medidor de FPS, patches, launcher e roteiro enquanto compila (regra 9).
+- ❌ Comemorar 30 quadros numa cena de 2 segundos → ✅ uma rota longa achou um trecho a 2 vsync/s. E o "problema de desempenho" era um bug de correção: um pulo para o endereço errado fazia o chip girar em vão.
 - ❌ "O travamento é intermitente: rodei 9 vezes e não reproduziu" → ✅ as rodadas nem chegavam ao ponto do problema. Teste que não alcança o cenário não prova nada.
 - ❌ "Está preso esperando um semáforo" → ✅ era a espera normal de vsync; o `pc` do heartbeat só mostrava quem foi dormir. Faltava ver todas as threads e quem sinalizava.
 - ❌ Rodar o jogo a cada hipótese → ✅ o usuário cobrou, com razão. Ler o código no Ghidra respondeu em minutos o que horas de tentativa não responderam. Executar é para confirmar, não para descobrir.
@@ -341,6 +355,26 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 - ❌ "O cache de arquivos vai acelerar o carregamento" → ✅ 180,9 s contra 179,4 s: nenhum ganho nesta máquina com SSD. Contar o resultado nulo.
 - ❌ Dizer qual dos dois brilhos de holofote está certo → ✅ não sei qual é o comportamento do GS real; fica como pendência em vez de chute.
 - ❌ Primeira prova de determinismo falhou → ✅ a escolha do próximo prazo comparava instantes do host; comparar em ciclos deu hashes idênticos.
+- ❌ Atualizar o texto do relatório e esquecer os gráficos → ✅ o texto dizia 28,3 e o gráfico principal ainda mostrava 22,95; o número só vale quando texto, tabela e gráfico saem da mesma corrida.
+- ❌ Comparar um resultado numa janela com o baseline em outra → ✅ "9,6x" misturava duas janelas e dois cálculos; no mesmo recorte são ~9,3x. A diferença é pequena, mas eu preciso dizer.
+- ❌ Patch sem commit base escrito → ✅ três semanas depois o upstream já não aceitava o patch; fixar o hash do commit é parte do patch.
+- ❌ Conviver com uma segunda janela rosa porque "o jogo aparece na outra" → ✅ ela era um defeito: um quadro no formato errado, o teclado preso nela e o fechar da janela do jogo sem efeito. Quem apontou foi quem olhou a tela.
+- ❌ Corrigir o código do teclado sem testar (alterei o arquivo que parecia ser o do pad) → ✅ o teste mostrou botões intactos; o runtime lê o teclado em outro arquivo. Compilar sem erro não é funcionar.
+- ❌ Medir com o loop da janela sem limite "para não atrapalhar" → ✅ ele atrapalhava: o launcher usa 60 e rende ~12% a mais. Medir a configuração que o jogador usa.
+- ❌ Comparar o número de hoje com o de três semanas atrás → ✅ o executável antigo também caiu; sem rodar a base de novo eu teria culpado a mudança errada.
+- ❌ Falar "vsync/s" como se fosse FPS → ✅ a cena faz um quadro a cada dois vsyncs: 29 vsync/s são ~15 quadros por segundo.
+- ❌ Chamar de "espera" tudo o que o amostrador via fora do executável → ✅ era `memcpy`, que mora numa DLL do Windows; só a pilha mostrou quem chamava.
+- ❌ Três semanas de hipóteses (timer, yield, mutex) por leitura de código → ✅ uma medição de pilha achou a linha em minutos.
+- ❌ Anunciar que a cena "bate no limitador" por chegar a 49 de 50 → ✅ subir o limite para 60 mostrou que 49 é também o teto da máquina.
+- ❌ Sincronizar as duas threads em todo vsync "por segurança" → ✅ a segurança só era necessária na troca de tela; no resto, a espera jogava fora o paralelismo.
+- ❌ Supor que 20% da thread era o chip vetorial secundário porque o código parecia igual → ✅ continua sendo uma suposição; ainda vou medir quem chama.
+- ❌ Achar que os dois renderizadores concordarem prova que a imagem está certa → ✅ os dois tinham a mesma aproximação de meio texel. Uma referência de fora (o PCSX2) é que mostrou a franja como defeito.
+- ❌ Suspeitar primeiro da tabela de memória "porque é complicada" → ✅ comparada com a do PCSX2, estava certa; o erro estava numa conta simples que só aparece quando a textura não é 1:1.
+- ❌ Mandar teclas para o emulador com o usuário fora, confiando que a janela estaria na frente → ✅ a ferramenta agora confere o primeiro plano antes de cada tecla e captura pela própria janela; na primeira tentativa ela pulou as teclas em vez de digitar no navegador.
+- ❌ Escrever na documentação que "a CPU está certa" por causa de uma linha de configuração de outro projeto → ✅ a referência de software mostrou que o halo forte era o certo, mas pelo motivo errado; a causa era uma conta de mistura.
+- ❌ Achar que o defeito só aparecia na GPU porque as capturas de teste estavam limpas → ✅ as capturas sincronizavam tudo; capturas lidas da própria tela mostraram que a CPU desenhava igual.
+- ❌ Procurar na lógica do jogo um menu que "fechava sozinho" (cartão, controle, relógio de demonstração) → ✅ um rastreio mostrou o estado parado; o defeito era a lista de desenho cortada pelo runtime.
+- ❌ Deixar desligada uma correção "porque muda a imagem" → ✅ ela mudava a imagem porque outra peça (o VIF) entregava dados inventados; corrigida a peça, a correção virou o padrão.
 
 ## Rodada 7: licença, arquitetura e o plano para GPU, launcher e lojas
 
@@ -474,3 +508,145 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 **Erro 2: thread do VU1.** Separar o VU1 em thread deixou o jogo mais lento (4,3 contra ~25), porque o EE espera o VU1 a cada pacote. O PCSX2 evita isso fazendo o EE entregar o PATH1 direto ao GS e só esperar com a fila cheia. Isso é a próxima grande ideia (comparação em `ghost_pc/docs/pcsx2-comparison.md`).
 
 **Armadilha de build.** Reconfigurar o CMake pelo PowerShell gravou o prefixo de dependências em UTF-8, o ninja deixou de ver os headers e eu quase fiz um rebuild de 12 min. Configurar só pelo cmd.exe. Foi um erro meu, e consegui desfazer editando o `rules.ninja`.
+
+## Rodada 12: voltar depois de três semanas e conferir a própria papelada
+
+Antes de mexer em desempenho de novo, parei para conferir se o que eu tinha escrito batia com o que eu tinha medido. Não batia em tudo.
+
+**O que estava errado.** O README do jogo ainda dizia que ele não desenhava nada (quadro magenta). O relatório citava a medição nova no texto, mas o gráfico principal, a tabela de CPU e o nome do script de botões eram da corrida anterior. E o "9,6x" dividia um número de uma janela por um número de outra. Recalculei tudo a partir dos CSV: na mesma janela para todas as configurações, o ganho é de 3,06 para 28,31 vsync/s, cerca de 9,3x. [TELA: o gráfico antes e depois da correção]
+
+**Uma frase minha para retirar.** Na rodada 11 eu disse que o VU1 em thread ficou mais lento "porque o EE espera o VU1 a cada pacote". Isso é uma hipótese. O que está medido é a lentidão e a espera de ~168 ms por vsync; a causa continua desconhecida, e o próximo passo é rastrear com ETW.
+
+**Reprodutibilidade.** O patch sobre o PS2Recomp só aplica num commit específico, e eu não tinha escrito qual. Agora está escrito (`e563698`), e conferi que o commit mais novo do upstream não aceita o patch: 29 dos 57 arquivos que mudei também mudaram lá. A configuração do recompilador, que só existia na minha máquina com caminhos absolutos, entrou no repositório com caminhos relativos; ela tem só nomes e endereços. Conferi com um script que ela diz o mesmo que a original, fora os caminhos; rodar o recompilador com ela ainda é `[PREENCHER]`.
+
+**Por que isso importa agora.** Os repositórios viraram públicos. Quem clonar precisa conseguir repetir, e não pode ler um número que eu não sustento.
+
+## Rodada 13: a janela rosa
+
+**O sintoma.** O jogo abria em duas janelas: uma com a imagem e outra inteira rosa. [TELA: as duas janelas lado a lado]
+
+**A causa.** O rosa é de propósito: é a cor que o runtime usa para dizer "não tenho quadro nenhum para mostrar". No modo com GPU, quem desenha é uma janela própria, e a janela antiga continuava aberta esperando uma imagem. O backend até mandava um quadrinho preto de 64x64 para ela, só que com as linhas coladas, enquanto o outro lado esperava linhas de 640 pixels. A cópia falhava e a janela pintava rosa. O pior estava escondido: o teclado só era lido pela janela rosa, e fechar a janela do jogo apenas a escondia, com o processo vivo.
+
+**A decisão.** Podia desenhar o jogo dentro da janela antiga, mas ela pertence a outra thread e a outra API gráfica; misturar as duas é receita de travamento mútuo. Preferi o caminho chato e seguro: a janela do jogo passa a ser a única visível, a antiga fica escondida, e o teclado e o botão de fechar da janela do jogo são repassados ao runtime. Uma variável de ambiente traz as duas de volta para depurar.
+
+**Como conferi.** Um script abre o jogo, conta as janelas visíveis, envia X, Enter e seta somente para a janela do jogo, lê no log o que o jogo recebeu e fecha a janela. Na primeira tentativa o teclado não chegou: eu tinha alterado o arquivo errado. Na segunda, os três botões chegaram e o processo saiu normalmente. [TELA: o log do pad mudando a cada tecla]
+
+## Rodada 14: o número que sumiu e a meta de 30
+
+**A meta.** Agora o objetivo é pelo menos 30 quadros por segundo dentro do jogo. Antes de correr atrás, precisei traduzir a minha própria métrica: eu media "vsyncs por segundo", e nessa cena o jogo desenha um quadro a cada dois. O PS2 original faz 25 quadros por segundo aqui; 30 é mais que o original. [TELA: régua com 15, 25 e 30]
+
+**O susto.** Rodei a mesma cena e veio 22 em vez de 28. Em vez de procurar o erro no código novo, rodei também o executável de três semanas atrás: ele caiu junto. A diferença está no PC ou no ambiente, e ainda não sei onde (`[PREENCHER]`). Fechei navegador e Discord: quase não mudou.
+
+**O que ajudou de verdade.** Esconder a janela que não servia para nada deu uns 16 a 20%. E descobri que as minhas medições deixavam o loop da janela rodando sem limite, milhares de voltas por segundo, enquanto o launcher usa 60. Com 60, a cena foi a 29 vsync/s, cerca de 15 quadros. [TELA: tabela das três configurações]
+
+**O saldo.** Metade do caminho até a velocidade original, e ainda mais longe dos 30. O próximo alvo é o chip vetorial emulado, que precisa sair da mesma thread do jogo.
+
+## Rodada 15: o defeito que se disfarçava de espera
+
+**O mistério.** Havia semanas que colocar o chip vetorial numa thread própria, que deveria acelerar, deixava o jogo cinco vezes mais lento. O amostrador dizia que 91% do tempo a thread do jogo estava "fora do programa". Eu li isso como espera e criei três teorias sobre o agendador do Windows. [TELA: gráfico 29 contra 4,5]
+
+**A ferramenta.** Ensinei o amostrador a andar na pilha: quando a amostra cai numa DLL do sistema, ele anota qual função minha estava logo acima. Resultado: 11.853 de 12.123 amostras na mesma linha, uma cópia de memória.
+
+**O defeito.** Cada comando de descompactação de dados copiava para a fila **todo o resto do pacote**, não só o seu pedaço. Mil comandos num pacote, mil cópias cada vez menores: custo quadrático. A correção é uma linha: copiar só o que o comando lê, mais quatro bytes. [TELA: pacote DMA sendo copiado repetidas vezes]
+
+**A prova.** Dois testes: velocidade (de 29,6 para 49,2 vsyncs por segundo, ou cerca de 24,6 dos 25 quadros originais) e fidelidade (o resumo digital de tudo o que vai para a placa de vídeo é idêntico com e sem a thread, por milhares de quadros). Só com os dois ela virou padrão do jogo.
+
+**O que falta.** Pedi 30 quadros. Subi o limite para 60 e a cena continuou em 49: agora quem não dá conta é a thread do jogo. E 30 quadros ainda mexem no ritmo do próprio jogo, que desenha um quadro a cada dois vsyncs de um vídeo PAL. (A continuação está na rodada 16.)
+
+Um detalhe que quase estragou tudo: descobri no meio do caminho que o meu build não percebia mudanças em arquivos de cabeçalho, porque o terminal escrevia acentos numa codificação diferente da que a ferramenta esperava.
+
+## Rodada 16: os 30 quadros
+
+**O ponto de partida.** A 60 vsyncs por segundo de limite, a cena dava 49. Faltavam 11, e eu medi quem gastava cada pedaço antes de mexer.
+
+**Primeiro corte: lixo.** O perfil mostrava a thread do jogo pedindo e devolvendo memória o tempo todo (um buffer novo a cada transferência de dados) e trancando uma porta (um mutex) milhares de vezes para perguntar "chegou alguma coisa?". Reaproveitar o buffer e só trancar quando há algo levou a cena a 54,5. [TELA: gráfico de barras 49 → 54,5]
+
+**Segundo corte: o código traduzido.** O tradutor gera, depois de quase toda conta vetorial, o cálculo de uns "sinalizadores" que quase ninguém lê: 8.543 de 13.891 eram jogados fora. E toda leitura de memória fazia várias perguntas antes de ler; agora o caso comum faz uma só. Dez minutos de rebuild por mais 2 vsyncs: 56,6.
+
+**Terceiro corte: esperar menos.** Com tudo mais leve, apareceu outra coisa: 15% do tempo a thread do jogo estava parada esperando a thread do chip vetorial terminar, em todo vsync. Só que o jogo desenha um quadro a cada dois vsyncs; essa parada no meio do quadro desfazia o paralelismo. Agora o chip vetorial pode ficar um vsync atrás, e a troca de tela continua esperando ele terminar. Resultado: 59,95 vsyncs por segundo, encostado no limitador, ou seja, **30 quadros por segundo**. [TELA: contador batendo em 60]
+
+**Como sei que não quebrei a imagem.** O resumo digital de tudo o que vai para a placa de vídeo, por 8.400 vsyncs, é o mesmo de antes. Para ele continuar valendo, o próprio "fechar o resumo do quadro" passou a entrar na fila, na ordem certa. E tirei capturas nas mesmas posições, antes e depois. Num primeiro olhar levei um susto: uma captura do executável novo tinha um retângulo translúcido que a do antigo não tinha. Em vez de aceitar ou descartar, capturei 33 quadros seguidos nas duas versões, e duas vezes na nova. O retângulo era a caixa de diálogo abrindo, e ela aparece nas duas. Lição: com o jogo correndo no relógio real, comparar uma foto só engana; compare sequências, e meça quanto duas corridas da *mesma* versão já diferem.
+
+**A pegadinha dos 30.** Abri o executável no Ghidra para entender o ritmo: o jogo pede 2 vsyncs por quadro. Numa TV europeia (50 Hz) isso dá 25 e nunca mais que isso. Para 30 eu preciso mentir sobre a TV e dizer que ela é de 60 Hz. A boa notícia é que o jogo calcula um fator de tempo a partir de quantos vsyncs cada quadro levou, então ele foi pensado para compensar quadros atrasados. A má notícia veio quando medi o divisor desse fator na memória: 50. Com a TV de mentira a 60, o jogo andaria 20% mais rápido. A ótima notícia veio logo depois: a função que grava o 50 aceita um "modo", e o próprio jogo tem telas de configuração NTSC e progressiva que a chamam com os outros modos, que gravam 60. Tem até um ajuste de 5/6 aplicado só no modo europeu, o que me parece sinal de que o jogo foi feito em 60 e adaptado para 50. [TELA: a função no Ghidra, com os dois ramos]
+
+**O conserto.** Eu podia simplesmente escrever 60 na memória. Não fiz: o mesmo "modo" também ajusta tempos que o jogo guarda em quadros. Então o meu código só troca o *argumento* da função: quando o jogo pede "PAL" e o port roda a 60 Hz, ele entrega "NTSC", e o jogo faz o resto sozinho, por um caminho que os próprios desenvolvedores escreveram. São poucas linhas, num arquivo específico deste jogo. Resultado: 59,94 vsyncs por segundo, 30 quadros, e o aviso de chamada e a caixa de diálogo agora aparecem alguns quadros "mais tarde", que é exatamente o certo quando o relógio do jogo volta a bater com o do mundo. O que ainda não conferi: os vídeos pré-gravados e o resto do jogo a 60 Hz. [TELA: lado a lado 50 Hz x 60 Hz ajustado]
+
+## Rodada 17: o pulo que voltava no tempo
+
+**A medida que desmentiu a festa.** Os 30 quadros eram de uma cena de dois segundos. Escrevi uma rota longa para o gamepad virtual (andar, girar a câmera, passar pelo cais, pelos contêineres, pelo portão) e medi tudo. Num trecho perto do mar o jogo caía para **2 a 5 vsyncs por segundo** por mais de dois minutos. Primeiro conferi se não era culpa das capturas (elas deixam a placa de vídeo mais lenta): sem capturas, e no modo normal, o trecho travava igual, nos mesmos vsyncs. Era real. [TELA: gráfico da rota com o buraco no meio]
+
+**Quem estava gastando.** Liguei o amostrador na thread do chip vetorial (VU1): quase todo o tempo estava executando microprogramas, não desenhando. Gravei as chamadas desse trecho e reproduzi fora do jogo: centenas de chamadas de um mesmo microprograma batiam no teto de 65.536 ciclos sem terminar. Num trecho normal, a mais longa tinha 3.394. [TELA: tabela "trecho rápido x lento"]
+
+**Por que não terminava.** Escrevi um desmontador pequeno para o microcódigo (o Ghidra que eu uso não entende o VU1). O laço percorre uma lista e só para quando acha um bit de "fim de lista", e esse bit vem de uma constante na memória do chip. No trecho lento, a constante tinha virado coordenada de vértice. Pus um vigia nessa posição: o envio de dados sempre gravava o valor certo; quem estragava era o próprio microprograma.
+
+**A causa.** Rastreei, instrução por instrução, a primeira chamada que deu errado. O código fazia "vi1 = 201" e, na instrução seguinte, "pule para vi1". O meu emulador pulava para o valor *anterior* de vi1, por uma regra real do chip: um desvio logo depois de uma conta inteira enxerga o valor velho. Só que essa regra vale para os desvios *condicionais*. Fui ao código do PCSX2 (só para ler) e lá está: a regra é aplicada aos desvios com condição e não ao "pule para o registrador". O pulo errado caía numa rotina que tratava lixo como lista e escrevia por cima da constante. [TELA: as duas instruções e o trecho do PCSX2]
+
+**O resultado.** Uma troca de duas linhas, no interpretador e no executor nativo. Na rota inteira, sem limitador, o pior segundo foi de 2 para 66,9 vsyncs por segundo. No modo normal, como o jogador usa: **60,01 vsyncs por segundo de média, 30,00 quadros**, pior segundo 59. O resumo digital da cena de teste continua idêntico. Lição: um número bom numa cena curta não é "o jogo roda bem"; e quando o defeito parece desempenho, pode ser um bug de correção fazendo o chip trabalhar à toa.
+
+## Rodada 18: as franjas verdes e o meio texel
+
+**O sintoma.** Com 30 quadros garantidos, fui olhar a imagem de perto, como você me pediu. Tudo que brilhava (as lâmpadas do holofote, o emblema no peito da Major) tinha uma franja verde de um lado e magenta do outro, pixel a pixel. Os dois renderizadores, o de CPU e o da placa de vídeo, mostravam a mesma coisa. Quando os dois concordam, ou o defeito é do jogo ou é de uma parte comum aos dois. Quem desempatou foi o PCSX2: na mesma cena, as lâmpadas são brancas e limpas. [TELA: recorte ampliado, PCSX2 | CPU | GPU]
+
+**Onde nasce.** Despejei os comandos de um quadro inteiro para o chip gráfico e achei, no fim do quadro, um truque esperto: o jogo lê a própria imagem de 32 bits *fingindo que ela é uma textura de 8 bits*. Assim cada byte de cor (vermelho, verde ou azul) vira um índice numa paleta, que transforma esse canal num tom de cinza. São três ladrilhos, um por canal, e depois o jogo soma os três com pesos diferentes: uma matriz de cor 3×3, feita só com sprites e paleta. Se um dos três ladrilhos sai deslocado um pixel, aparece exatamente uma franja colorida nas bordas claras. O peso maior da saída verde vem do ladrilho do verde: franja verde de um lado, magenta do outro. [TELA: diagrama "imagem → 3 ladrilhos → soma"]
+
+**O que eu descartei primeiro.** A suspeita óbvia era a tabela de embaralhamento da memória para 8 bits. Uma tabela errada mas consistente passaria despercebida em texturas normais, porque o jogo grava e lê no mesmo formato. Comparei com a do PCSX2: idênticas. Não era isso.
+
+**A causa: meio texel.** Para pegar o byte certo de cada pixel, esses sprites andam 3 linhas de textura por linha de tela, começando em 0,5. O chip do PS2 calcula a coordenada da textura na posição *inteira* do pixel, a partir dos valores exatos dos vértices, e lê as linhas 0, 3, 6… O nosso código fazia duas aproximações: jogava fora a parte fracionária (o 0,5) e amostrava no *centro* do pixel (+0,5). Num sprite comum, de um texel por pixel, as duas se cancelam, por isso nada mais parecia errado. Aqui o resultado eram as linhas 1, 4, 7…: outro byte, de outro canal. A regra certa está no rasterizador de software do PCSX2, que usei só como leitura. [TELA: a fórmula t(X) = tA + (X − xA)·dt, lado a lado com a antiga]
+
+**O conserto.** Um arquivo pequeno com a regra exata, usado pelos dois renderizadores. Na placa de vídeo tem um detalhe a mais: o Direct3D interpola no centro do pixel, então cada canto do retângulo recebe o valor do PS2 "meio pixel antes". Resultado: lâmpadas e emblema iguais aos do PCSX2, e o braço da Major voltou a ter o prateado. O resumo digital dos comandos do jogo continua idêntico, ou seja, a lógica do jogo não mudou, só o desenho. [TELA: antes/depois]
+
+**O halo do holofote.** Faltava um defeito antigo: o brilho em volta dos holofotes saía fraco na placa de vídeo. Eu tinha anotado que "a CPU está certa" por causa de uma linha no banco de dados do PCSX2 ("autoFlush: corrige a intensidade do bloom"). Ao ler o código dele, o comentário dizia o contrário do que eu supunha sobre a realimentação. Então fui atrás de uma referência de verdade: o PCSX2 com o renderizador de *software*, que é a implementação mais literal que existe. Para dirigir o emulador sem mexer em nada da sua área de trabalho, a ferramenta passou a mandar teclas só quando a janela dele está na frente e a capturar pela própria janela. O software mostrou o halo forte. [TELA: PCSX2 software | CPU | GPU antes | GPU depois]
+
+**A causa de verdade.** Medindo cada superfície intermediária no reprodutor de comandos, a diferença nascia num passo que mistura usando o alfa *do destino*. No PS2, alfa 128 vale 1,0 e pode passar disso (até quase 2); a mistura fixa da placa de vídeo só entende alfa até 1,0. O código aproximava, e o halo saía com metade da força. A solução foi fazer essa conta no shader: copio o pedaço da tela antes da primitiva e o shader faz a fórmula do PS2 em inteiros. São só 16 primitivas por quadro, então custa quase nada. Lição: uma hipótese baseada numa linha de configuração de outro projeto não é evidência; a medida e a referência é que mandam.
+
+**De quebra.** Agora existe um contador de FPS na tela (`PS2X_OVERLAY`), desenhado direto na apresentação do Direct3D com uma fonte de 5×7 pixels escrita à mão, e o launcher ganhou as opções de mostrar FPS, frequência do vídeo e "60 quadros de verdade" (experimental).
+
+## Rodada 19: a água que não era água
+
+**O que eu vi.** Liguei o contador de FPS e fui jogar no modo normal, como você jogaria. Perto do mar a tela mostrava blocos coloridos no cais, um triângulo preto e uma cerca soltos no céu. Primeiro achei que fosse coisa só da placa de vídeo, porque as capturas de comparação (que sincronizam tudo a cada quadro) não mostravam nada parecido. Para tirar a dúvida, fiz o renderizador de GPU entregar as capturas lendo a própria tela, sem sincronizar nada. Resultado: a CPU desenhava igual. Não era a GPU. [TELA: janela do jogo com o contador e o defeito]
+
+**O árbitro.** De novo o PCSX2 em software: girei a câmera no começo da fase e a água dele é lisa, azul-escura. A nossa tinha faixas coloridas. Testei antes uma hipótese barata (cor que "dá a volta" em vez de saturar, o `COLCLAMP`): implementei nos dois renderizadores e o contador mostrou zero usos no jogo inteiro. Hipótese descartada em poucos minutos, e a implementação ficou, porque é correta. [TELA: PCSX2 x nosso, mesma vista]
+
+**Seguindo um pixel.** Gravei os comandos do quadro e escrevi duas ferramentas pequenas para o reprodutor: uma que mostra cada comando que muda um pixel escolhido, e outra que lista tudo que mexe num endereço de memória de vídeo. O pixel da faixa vinha de triângulos da água que usam uma textura de 64×64, mas o jogo só enviava dois pedaços de 16×16 dela; o resto era outra textura lida no formato errado. E logo depois desses envios apareciam dados "soltos": 64 bytes e 12 208 bytes. As contas fecharam: 64 bytes são exatamente os quatro registradores de montagem de um novo envio, e 12 208 são uma imagem de 64×48 menos 5 blocos. Eram pacotes lidos fora do lugar. [TELA: saída do pixeltrace]
+
+**A causa.** Os dados chegam ao chip gráfico por um caminho do VIF (o comando `DIRECT`). Quando um `DIRECT` é cortado no fim de um bloco de DMA, o resto chega no bloco seguinte. O código antigo misturava isso com outra situação (uma imagem que continua no *próximo* `DIRECT`) e, para "continuar", inventava um cabeçalho de imagem e engolia o que viesse depois, inclusive comandos. A correção foi separar os dois casos: o VIF só lembra quanto falta do `DIRECT`, e quem lembra em que ponto da imagem está é o GIF, como no hardware. Detalhe bonito: já existia um parser do GIF "com memória", desligado porque mudava a imagem. Ele mudava a imagem porque recebia o cabeçalho inventado. Com o VIF corrigido, ele virou o padrão.
+
+**O resultado.** Água lisa como no PCSX2, árvores que simplesmente não existiam no nosso jogo apareceram, a cerca e o "espeto" do céu sumiram, os morros ficaram inteiros. O resumo digital do jogo mudou de propósito (os pacotes agora chegam certos) e continua determinístico: duas rodadas idênticas. Lição: o defeito "da água" estava três camadas abaixo da água; e uma correção antiga que "mudava a imagem" não estava errada, estava escondendo o erro de outra peça.
+
+## Rodada 20: a central para os próximos jogos, e o upscaling que não era upscaling
+
+**A central.** Tenho outros jogos na estante e não quero redescobrir tudo. Então juntei o que aprendi num guia de port (`docs/porting-playbook.md`): do dump à imagem certa, com a tabela dos defeitos de emulação que já resolvemos (procure por eles primeiro). E um script, `tools/new_game.ps1`, que cria o esqueleto de um jogo novo com as regras do projeto embutidas: aviso de estudo de caso, `.gitignore` que protege o dump, `game.toml` para o launcher. Também virou ferramenta o oráculo que eu rodava à mão (`tools/gs_oracle.ps1`): duas rodadas, compara os resumos, diz sim ou não. [TELA: árvore de pastas gerada]
+
+**Upscaling.** O renderizador de GPU já aceitava escala interna de 2x a 8x, e as superfícies de fato cresciam (4x dá 2556×2044). Mas, quando gravei a imagem na resolução interna e comparei um recorte em 1x, 2x e 4x, o detalhe era o mesmo de 1x, com riscos roxos e verdes e a cena mais escura. Ou seja: em algum ponto da cadeia a imagem volta a 1x (o jogo faz passagens de pós-processamento que leem a tela como textura) e o que sobra é ampliação com defeito. Lição: "a resolução subiu" não é "a imagem ficou mais nítida"; tem que olhar o pixel. [TELA: recorte 1x|2x|4x] [PREENCHER: causa e correção]
+
+## Rodada 21: rumo aos 60 quadros de verdade, sem mudar um bit
+
+**Onde o tempo ia.** Com o jogo pedindo 60 imagens por segundo, a gameplay fazia 47,5. O perfil da thread do jogo apontou dois culpados: duas funções de colisão do próprio jogo (um quarto do tempo) e um executor de VU que eu achava que estava em outra thread (um terço). [TELA: perfil]
+
+**Colisão: mesmas instruções, outro endereço.** O código recompilado guarda cada registrador do PS2 numa estrutura em memória e grava o PC a cada instrução; o compilador do PC não consegue manter nada em registrador. Em vez de reescrever a colisão "à mão" (e arriscar errar a física), escrevemos uma ferramenta genérica, `tools/localize_guest_functions.py`, que pega o C++ gerado de funções escolhidas e põe os registradores em variáveis locais, com as mesmas contas, os mesmos pontos de checagem e a mesma ordem. Resultado: 1,9x mais rápidas. Para provar que não mudou nada, um modo de verificação roda o original e a cópia lado a lado: 208,7 milhões de chamadas comparadas na rota longa, zero divergências. E o oráculo do GS idêntico. [TELA: contador de divergências em zero]
+
+**VU0: o terço escondido.** O "VU na thread do jogo" era o VU0, chamado 138 vezes por quadro para transformar vértices. O executor nativo calculava atrasos de pipeline com tabelas grandes a cada par de instruções; trocamos por um anel com só os 3 últimos pares (uma escrita leva 4 ciclos, então mais que isso nunca está pendente). 34% mais rápido, idêntico ao interpretador em todos os testes.
+
+**O resultado (honesto).** Média de 47,5 para 48,7; os piores trechos melhoraram mais (10% piores: 36 para 43; pior segundo: 30 para 37). Ganhamos menos na média do que as contas prometiam, o que quer dizer que agora outra parte manda no ritmo. [PREENCHER: gargalo seguinte e resultado]
+
+**Lição.** Otimização que não pode mudar o jogo precisa de uma prova a cada passo: oráculo, verificação lado a lado, regressão de imagem. E ganho no banco de testes não é ganho no jogo: só a medida na rota real diz a verdade.
+
+## Rodada 22: o upscaling que passou a aparecer
+
+**O que faltava.** Em escala 2x ou 4x, o jogo lê a própria tela como textura para o pós-processamento, e essa leitura voltava para a imagem em 1x. A correção faz o renderizador ler os pixels do alvo na resolução interna, inclusive quando a textura enxerga esses pixels em outro formato (o byte é achado pelo endereço). [TELA: recorte 1x|2x|4x antes e depois]
+
+**Como medimos.** Reproduzimos três gravações da GPU e comparamos com o renderizador de CPU (PSNR, quanto maior, mais parecido). Em 1x nada mudou. No quadro exibido em 2x: 28,11 para 31,04, 31,83 para 36,33 e 27,09 para 30,31 dB; em 4x: 26,51 para 28,85, 30,62 para 34,08 e 25,66 para 28,45 dB. A referência é a CPU em 1x, então o número não mede "quão nítido ficou": mede se a imagem ampliada parou de se afastar da certa. [PREENCHER: avaliação visual jogando]
+
+**Um susto de processo.** A sessão de trabalho caiu no meio de uma depuração e deixou linhas temporárias de diagnóstico no código. Antes de publicar: tirar as linhas, recompilar e refazer o oráculo e as comparações.
+
+## Rodada 23: o menu que não parava de abrir
+
+**O relato.** "A animação do menu fica se repetindo o tempo todo." No menu principal e no de pausa, botões, textos, logo e anéis sumiam um a um e voltavam. [TELA: capturas lado a lado, port e PCSX2]
+
+**O que eu suspeitei, e errei.** Memory card reportando cartão novo, controle desconectando, o relógio da demonstração automática, uma animação que não respeitava o laço. Todas eram histórias sobre o jogo "fechar o menu". Desligar thread do VU, colisão nativa, GPU ou 60 Hz não mudava nada, e um executável de um mês antes já tinha o defeito.
+
+**A virada.** Em vez de continuar lendo código do jogo, perguntamos ao próprio jogo: um rastreio mostrou que o estado do menu ficava parado e a janela 100% aberta enquanto ela sumia da tela. O jogo não estava fechando nada. Então fomos ao outro lado: a lista de desenhos de um quadro com menu e de um sem. O quadro sem menu terminava no meio do fundo, sempre com o mesmo número de desenhos. [TELA: contagem de desenhos por quadro]
+
+**A causa.** O "carteiro" que leva a lista de desenho até o chip gráfico (a cadeia de DMA) tinha, no runtime, um limite de 4096 pacotes. O PS2 não tem esse limite. O fundo de hexágonos do menu vem primeiro; quando ele crescia, o menu ficava depois do corte e era jogado fora em silêncio. A "animação" era a linha de corte andando. A correção é de poucas linhas: o limite virou só uma proteção contra laço infinito, e agora avisa no log. [TELA: antes e depois]
+
+**Lição.** Um limite "de segurança" que descarta trabalho sem avisar é um defeito esperando um cenário. E o sintoma pode contar a história errada: parecia lógica de animação, era transporte de dados.

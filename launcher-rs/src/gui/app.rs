@@ -25,6 +25,15 @@ enum Tab {
 impl Tab {
     const ALL: [Tab; 3] = [Tab::Play, Tab::Picture, Tab::Controls];
 
+    /// Aba inicial: `PS2LAUNCH_TAB=imagem|controles` (capturas da janela e revisao); padrao Jogar.
+    fn initial() -> Tab {
+        match std::env::var("PS2LAUNCH_TAB").unwrap_or_default().to_ascii_lowercase().as_str() {
+            "imagem" | "picture" => Tab::Picture,
+            "controles" | "controls" => Tab::Controls,
+            _ => Tab::Play,
+        }
+    }
+
     fn step(self, by: isize) -> Tab {
         let i = Tab::ALL.iter().position(|t| *t == self).unwrap_or(0) as isize;
         Tab::ALL[(i + by).rem_euclid(3) as usize]
@@ -66,6 +75,8 @@ pub struct App {
     rx: Receiver<Msg>,
     /// RAM/VRAM, detectadas em segundo plano ao abrir a janela.
     hw: Arc<OnceLock<Hardware>>,
+    /// `PS2LAUNCH_SCROLL=<px>`: rolagem inicial (so para capturas de revisao).
+    scroll_debug: Option<f32>,
 }
 
 impl App {
@@ -93,7 +104,7 @@ impl App {
             launch_after_extract: false,
             launching: false,
             message: None,
-            tab: Tab::Play,
+            tab: Tab::initial(),
             art,
             pad: Pad::new(),
             pad_name: None,
@@ -103,6 +114,7 @@ impl App {
             jobs,
             rx,
             hw: Arc::new(OnceLock::new()),
+            scroll_debug: std::env::var("PS2LAUNCH_SCROLL").ok().and_then(|v| v.parse().ok()),
         };
         let slot = app.hw.clone();
         let ctx = cc.egui_ctx.clone();
@@ -406,7 +418,17 @@ impl App {
         ui.add_space(8.0);
         self.draw_profiles(ui);
         ui.add_space(8.0);
+        let line = fill(s.summary_line, &[&s.summary_label, &self.choices_summary()]);
+        widgets::note(ui, &line, P.accent);
+        ui.add_space(8.0);
         self.draw_data(ui);
+    }
+
+    /// Resumo curto das escolhas atuais ("Hardware (GPU) · 2x · 60 Hz · FPS na tela").
+    fn choices_summary(&self) -> String {
+        let video_hz = self.settings.video_hz.or_else(|| self.cfg.run_env.get("PS2X_VIDEO_HZ").and_then(|v| v.parse().ok()));
+        let video_hz = video_hz.unwrap_or_else(|| self.cfg.video_hz().parse().unwrap_or(60));
+        summary(self.s, &self.settings.resolve(), video_hz)
     }
 
     fn draw_profiles(&mut self, ui: &mut egui::Ui) {
@@ -440,7 +462,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = gap;
             for (p, title, note, badge) in cards {
                 let c = Card { title, note, badge, selected: profile == p };
-                if widgets::card(ui, vec2(w, 108.0), &c).clicked() && profile != p {
+                if widgets::card(ui, vec2(w, 98.0), &c).clicked() && profile != p {
                     if p == Profile::Custom {
                         self.make_custom();
                     } else {
@@ -500,6 +522,7 @@ impl App {
             widgets::note(ui, s.picture_profile_note, P.muted);
             ui.add_space(2.0);
         }
+        widgets::group_title(ui, s.group_image, true);
         // --- renderizador
         widgets::heading(ui, s.renderer_heading);
         let main = [
@@ -565,6 +588,20 @@ impl App {
             }
         }
 
+        widgets::heading(ui, s.more_heading);
+        let soon = [
+            Chip { value: 0u8, label: s.widescreen_label, badge: Some(s.badge_planned), disabled: Some(s.widescreen_reason) },
+        ];
+        widgets::chips(ui, &soon, u8::MAX);
+        // Tela cheia independe do perfil (como o FPS na tela): nao troca para Personalizado.
+        let mut fullscreen = self.settings.fullscreen.unwrap_or(false);
+        let why = (!is_hw).then_some(s.fullscreen_reason);
+        if widgets::toggle(ui, &mut fullscreen, s.fullscreen, why).changed() {
+            self.settings.fullscreen = Some(fullscreen);
+            self.dirty = true;
+        }
+        widgets::note(ui, if is_hw { s.fullscreen_note } else { s.fullscreen_reason }, P.muted);
+
         // --- CRT
         widgets::heading(ui, s.crt_heading);
         let crt = r.crt.unwrap_or(Crt::Off);
@@ -586,6 +623,42 @@ impl App {
         }
         widgets::note(ui, s.crt_note, P.muted);
 
+
+        // --- grupo Desempenho
+        self.draw_performance(ui);
+        // --- FPS, vsync, diagnostico
+        widgets::heading(ui, s.fps_heading);
+        let labels: Vec<String> = FPS_CHOICES.iter().map(|f| if *f == 0 { s.fps_unlimited.to_string() } else { f.to_string() }).collect();
+        let opts: Vec<Chip<u32>> = FPS_CHOICES.iter().zip(&labels).map(|(v, l)| Chip { value: *v, label: l, badge: None, disabled: None }).collect();
+        if let Some(v) = widgets::chips(ui, &opts, fps) {
+            self.make_custom();
+            self.settings.fps = Some(v);
+        }
+        if fps == 0 {
+            widgets::note(ui, s.fps_unlimited_note, P.muted);
+        }
+        ui.add_space(6.0);
+        let mut v = vsync;
+        let why = (!is_hw && renderer != Renderer::D3d11).then_some(s.vsync_cpu_reason);
+        if widgets::toggle(ui, &mut v, s.vsync_label, why).on_hover_text(s.vsync_note).changed() {
+            self.make_custom();
+            self.settings.vsync = Some(v);
+        }
+        // --- grupo Avancado (recolhido)
+        let adv_open = r.hw_cpuframe
+            || r.threads.is_some_and(|t| t != Threads::Off)
+            || r.hw_workers.is_some()
+            || r.heartbeat
+            || r.queue_kb.is_some()
+            || r.bands.is_some()
+            || self.settings.vfs_cache_mb.is_some();
+        widgets::group_separator(ui);
+        ui.add_space(6.0);
+        egui::CollapsingHeader::new(RichText::new(s.group_advanced).font(theme::semibold(size::CARD_TITLE)).color(P.ink))
+            .id_salt("ps2l-adv-opts")
+            .default_open(adv_open)
+            .show(ui, |ui| {
+                widgets::note(ui, s.group_advanced_note, P.muted);
         // --- cache de arquivos (independe do perfil)
         widgets::heading(ui, s.cache_heading);
         let mut opts = vec![
@@ -627,35 +700,11 @@ impl App {
         }
         widgets::note(ui, s.queue_note, P.muted);
 
-        // --- FPS, vsync, diagnostico
-        widgets::heading(ui, s.fps_heading);
-        let labels: Vec<String> = FPS_CHOICES.iter().map(|f| if *f == 0 { s.fps_unlimited.to_string() } else { f.to_string() }).collect();
-        let opts: Vec<Chip<u32>> = FPS_CHOICES.iter().zip(&labels).map(|(v, l)| Chip { value: *v, label: l, badge: None, disabled: None }).collect();
-        if let Some(v) = widgets::chips(ui, &opts, fps) {
-            self.make_custom();
-            self.settings.fps = Some(v);
-        }
-        if fps == 0 {
-            widgets::note(ui, s.fps_unlimited_note, P.muted);
-        }
-        ui.add_space(6.0);
-        let mut v = vsync;
-        let why = (!is_hw && renderer != Renderer::D3d11).then_some(s.vsync_cpu_reason);
-        if widgets::toggle(ui, &mut v, s.vsync_label, why).on_hover_text(s.vsync_note).changed() {
-            self.make_custom();
-            self.settings.vsync = Some(v);
-        }
         let mut hb = self.settings.heartbeat.unwrap_or(false);
         if widgets::toggle(ui, &mut hb, s.heartbeat_label, None).on_hover_text(s.heartbeat_note).changed() {
             self.settings.heartbeat = Some(hb);
             self.dirty = true;
         }
-        // --- opcoes avancadas / experimentais (sempre guardadas no cfg; so exportadas quando valem)
-        let adv_open = r.hw_cpuframe || r.threads.is_some_and(|t| t != Threads::Off) || r.hw_workers.is_some();
-        egui::CollapsingHeader::new(RichText::new(s.adv_opts_heading).font(theme::semibold(size::BODY)).color(P.muted))
-            .id_salt("ps2l-adv-opts")
-            .default_open(adv_open)
-            .show(ui, |ui| {
                 let mut cf = r.hw_cpuframe;
                 let why = (!is_hw).then_some(s.cpuframe_hw_only);
                 if widgets::toggle(ui, &mut cf, s.cpuframe_label, why).on_hover_text(s.cpuframe_note).changed() {
@@ -673,7 +722,7 @@ impl App {
                         disabled: None,
                     })
                     .collect();
-                if let Some(v) = widgets::chips(ui, &opts, r.threads.unwrap_or(Threads::Off)) {
+                if let Some(v) = widgets::chips(ui, &opts, r.threads.unwrap_or_else(|| self.cfg.default_threads())) {
                     self.settings.threads = Some(v);
                     self.dirty = true;
                 }
@@ -691,12 +740,48 @@ impl App {
                     self.dirty = true;
                 }
             });
-        widgets::heading(ui, s.more_heading);
-        let soon = [
-            Chip { value: 0u8, label: s.widescreen_label, badge: Some(s.badge_planned), disabled: Some(s.widescreen_reason) },
-            Chip { value: 1u8, label: s.fullscreen, badge: Some(s.badge_soon), disabled: Some(s.soon_reason) },
+    }
+
+    /// Overlay de FPS, frequencia do video e quadros do jogo (independem do perfil).
+    fn draw_performance(&mut self, ui: &mut egui::Ui) {
+        let s = self.s;
+        widgets::group_title(ui, s.group_perf, false);
+        let mut overlay = self.settings.overlay.unwrap_or(false);
+        if widgets::toggle(ui, &mut overlay, s.overlay_label, None).changed() {
+            self.settings.overlay = Some(overlay);
+            self.dirty = true;
+        }
+        widgets::note(ui, s.overlay_note, P.muted);
+        ui.add_space(6.0);
+        widgets::heading(ui, s.video_hz_heading);
+        let game_hz: u32 = self.cfg.run_env.get("PS2X_VIDEO_HZ").and_then(|v| v.parse().ok()).unwrap_or_else(|| {
+            self.cfg.video_hz().parse().unwrap_or(60)
+        });
+        let default_label = format!("{} ({game_hz} Hz)", s.video_hz_default);
+        let opts = [
+            Chip { value: None, label: default_label.as_str(), badge: None, disabled: None },
+            Chip { value: Some(50u32), label: "50 Hz", badge: None, disabled: None },
+            Chip { value: Some(60u32), label: "60 Hz", badge: None, disabled: None },
         ];
-        widgets::chips(ui, &soon, u8::MAX);
+        if let Some(v) = widgets::chips(ui, &opts, self.settings.video_hz) {
+            self.settings.video_hz = v;
+            self.dirty = true;
+        }
+        widgets::note(ui, s.video_hz_note, P.muted);
+
+        widgets::heading(ui, s.game_fps_heading);
+        let effective_hz = self.settings.video_hz.unwrap_or(game_hz);
+        let why = (effective_hz != 60).then_some(s.game_fps_needs_60hz);
+        let opts = [
+            Chip { value: 30u32, label: s.game_fps_original, badge: None, disabled: None },
+            Chip { value: 60u32, label: s.game_fps_60, badge: Some(s.badge_experimental), disabled: why },
+        ];
+        if let Some(v) = widgets::chips(ui, &opts, self.settings.game_fps.unwrap_or(30)) {
+            self.settings.game_fps = (v != 30).then_some(v);
+            self.dirty = true;
+        }
+        widgets::note(ui, s.game_fps_note, P.warm);
+        ui.add_space(6.0);
     }
 
     fn draw_controls(&mut self, ui: &mut egui::Ui) {
@@ -758,6 +843,43 @@ impl App {
             });
         });
     }
+}
+
+/// Monta o resumo a partir das opcoes resolvidas (independe da janela, para teste).
+fn summary(s: &Strings, r: &crate::settings::Resolved, video_hz: u32) -> String {
+    let renderer = r.renderer.unwrap_or(Renderer::Cpu);
+    let mut parts = vec![match renderer {
+        Renderer::Hw => s.renderer_hw,
+        Renderer::CpuThread => s.renderer_cpu_thread,
+        Renderer::Cpu => s.renderer_cpu,
+        Renderer::CpuBands => s.renderer_cpu_bands,
+        Renderer::HwSerial => s.renderer_hw_serial,
+        Renderer::D3d11 => s.renderer_d3d11,
+    }
+    .to_string()];
+    if crate::options::is_hw(renderer.key()) {
+        parts.push(format!("{}x", r.internal_scale.unwrap_or(1)));
+    }
+    if let Some(c) = r.crt.filter(|c| *c != Crt::Off) {
+        let level = match c {
+            Crt::Suave => s.crt_suave,
+            Crt::Medio => s.crt_medio,
+            _ => s.crt_forte,
+        };
+        parts.push(fill(s.summary_crt, &[&level.to_lowercase()]));
+    }
+    let hz = r.video_hz.unwrap_or(video_hz);
+    parts.push(format!("{hz} Hz"));
+    if r.game_fps == Some(60) && hz == 60 {
+        parts.push(fill(s.summary_game_fps, &[&60]));
+    }
+    if r.fullscreen && r.renderer.map_or(false, |x| crate::options::is_hw(x.key())) {
+        parts.push(s.summary_fullscreen.to_string());
+    }
+    if r.overlay {
+        parts.push(s.summary_overlay.to_string());
+    }
+    parts.join(" · ")
 }
 
 fn gb(bytes: u64) -> String {
@@ -864,7 +986,11 @@ impl eframe::App for App {
                 self.tab = Tab::ALL[i];
             }
             ui.add_space(6.0);
-            egui::ScrollArea::vertical().id_salt(self.tab).auto_shrink([false, false]).show(ui, |ui| {
+            let mut area = egui::ScrollArea::vertical().id_salt(self.tab).auto_shrink([false, false]);
+            if let Some(y) = self.scroll_debug.take() {
+                area = area.vertical_scroll_offset(y);
+            }
+            area.show(ui, |ui| {
                 ui.add_space(4.0);
                 match self.tab {
                     Tab::Play => self.draw_play(ui),
@@ -878,5 +1004,32 @@ impl eframe::App for App {
 
         // O controle nao gera eventos de janela: olhar de novo em breve.
         ctx.request_repaint_after(Duration::from_millis(50));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::Resolved;
+
+    #[test]
+    fn summary_lists_the_active_choices() {
+        let s = &strings::PT_BR;
+        let r = Resolved {
+            renderer: Some(Renderer::Hw),
+            internal_scale: Some(2),
+            crt: Some(Crt::Medio),
+            overlay: true,
+            game_fps: Some(60),
+            ..Default::default()
+        };
+        assert_eq!(summary(s, &r, 60), "Hardware (GPU) · 2x · CRT médio · 60 Hz · 60 quadros/s · FPS na tela");
+    }
+
+    #[test]
+    fn summary_skips_scale_on_cpu_and_ignores_60_fps_at_50_hz() {
+        let s = &strings::PT_BR;
+        let r = Resolved { renderer: Some(Renderer::CpuThread), internal_scale: Some(4), video_hz: Some(50), game_fps: Some(60), ..Default::default() };
+        assert_eq!(summary(s, &r, 60), "CPU (thread) · 50 Hz");
     }
 }

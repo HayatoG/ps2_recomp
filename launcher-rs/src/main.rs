@@ -42,19 +42,22 @@ OPCOES:
     --vfs-cache-mb N  cache do VFS em MiB (PS2X_VFS_CACHE_MB; 0 desliga; ausente = automatico)
     --widescreen      reservado (PS2X_WIDESCREEN=1): planejado, ainda sem efeito
     --vsync           sincronia vertical (hw, hw-serial e d3d11)
+    --overlay         contador de FPS na tela (PS2X_OVERLAY; so na janela)
+    --fullscreen      tela cheia sem borda (PS2X_FULLSCREEN; so hw; Alt+Enter ou F11 alternam)
+    --video-hz N      frequencia do video emulado: 50 | 60 (PS2X_VIDEO_HZ; padrao do jogo)
+    --game-fps N      quadros por segundo do jogo: 30 | 60 (PS2X_GAME_FPS; 60 experimental)
     --heartbeat       uma linha por segundo com o estado do guest (diagnostico)
     --peek 0xA,0xB    enderecos do guest no heartbeat
     --timeout S       encerra o jogo apos S segundos
     -h, --help        esta ajuda
 
-RENDERIZADORES (--renderer / renderer =), velocidade relativa medida no menu/abertura:
-    hw          GS por hardware D3D11 em thread propria (~23 vsync/s, o mais rapido). Pequenas
-                diferencas visuais (ex.: brilho de holofote); capturas de tela saem pretas sem
-                --hw-cpuframe (so para regressao, lento). Se nao iniciar, o log do jogo traz
-                '[gs-hw] ... using cpu' (o launcher avisa) -> use cpu-thread.
-    cpu-thread  GS em thread + rasterizacao em faixas (~22 vsync/s); alternativa segura.
-    cpu         CPU serial puro (~7 vsync/s); referencia.
-    avancado:   cpu-bands (faixas sem thread de GS, ~12), d3d11 (backend ROV, ~7), hw-serial
+RENDERIZADORES (--renderer / renderer =):
+    hw          GS por hardware D3D11 em thread propria, o mais rapido (30 quadros/s na cena 3D
+                com video a 60 Hz). Se nao iniciar, o log do jogo traz '[gs-hw] ... using cpu'
+                (o launcher avisa) -> use cpu-thread.
+    cpu-thread  GS em thread + rasterizacao em faixas; alternativa segura, mais lenta.
+    cpu         CPU serial puro; referencia para comparar imagens, lento.
+    avancado:   cpu-bands (faixas sem thread de GS), d3d11 (backend ROV, lento), hw-serial
                 (hw na thread do jogo). Sinonimos: cpu-serial = cpu, hw-thread = hw.
     Perfis: recommended = hw, escala 1, CRT off, cache auto; deck = cpu-thread; original = cpu.
 
@@ -116,6 +119,10 @@ fn parse(argv: Vec<String>) -> Result<Option<Cli>> {
             "--threads" => cli.run.threads = Some(options::parse_threads(&next_value(&mut it, &a)?)?),
             "--hw-workers" => cli.run.hw_workers = Some(options::parse_hw_workers(&next_value(&mut it, &a)?)?),
             "--vsync" => cli.run.vsync = Some(true),
+            "--overlay" => cli.run.overlay = true,
+            "--fullscreen" => cli.run.fullscreen = true,
+            "--video-hz" => cli.run.video_hz = Some(options::parse_video_hz(&next_value(&mut it, &a)?)?),
+            "--game-fps" => cli.run.game_fps = Some(options::parse_game_fps(&next_value(&mut it, &a)?)?),
             "--peek" => cli.run.peek = Some(next_value(&mut it, &a)?),
             "--timeout" => cli.run.timeout_secs = Some(next_value(&mut it, &a)?.parse().map_err(|_| err!("--timeout espera um numero"))?),
             "--" => {
