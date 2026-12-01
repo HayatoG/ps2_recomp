@@ -50,14 +50,14 @@ OPCOES:
     --timeout S       encerra o jogo apos S segundos
     -h, --help        esta ajuda
 
-RENDERIZADORES (--renderer / renderer =), velocidade relativa medida no menu/abertura:
-    hw          GS por hardware D3D11 em thread propria (~23 vsync/s, o mais rapido). Pequenas
-                diferencas visuais (ex.: brilho de holofote); capturas de tela saem pretas sem
-                --hw-cpuframe (so para regressao, lento). Se nao iniciar, o log do jogo traz
-                '[gs-hw] ... using cpu' (o launcher avisa) -> use cpu-thread.
-    cpu-thread  GS em thread + rasterizacao em faixas (~22 vsync/s); alternativa segura.
-    cpu         CPU serial puro (~7 vsync/s); referencia.
-    avancado:   cpu-bands (faixas sem thread de GS, ~12), d3d11 (backend ROV, ~7), hw-serial
+RENDERIZADORES (--renderer / renderer =):
+    hw          GS por hardware D3D11 em thread propria, o mais rapido (30 quadros/s na cena 3D
+                com video a 60 Hz). Capturas de tela saem pretas sem --hw-cpuframe (so para
+                regressao, lento). Se nao iniciar, o log do jogo traz '[gs-hw] ... using cpu'
+                (o launcher avisa) -> use cpu-thread.
+    cpu-thread  GS em thread + rasterizacao em faixas; alternativa segura, mais lenta.
+    cpu         CPU serial puro; referencia para comparar imagens, lento.
+    avancado:   cpu-bands (faixas sem thread de GS), d3d11 (backend ROV, lento), hw-serial
                 (hw na thread do jogo). Sinonimos: cpu-serial = cpu, hw-thread = hw.
     Perfis: recommended = hw, escala 1, CRT off, cache auto; deck = cpu-thread; original = cpu.
 
