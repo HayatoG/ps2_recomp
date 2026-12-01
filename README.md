@@ -16,15 +16,22 @@ Base genérica de ferramentas, regras e método para **decompilar e portar jogos
 | Pasta/arquivo | O quê |
 |---|---|
 | `AGENTS.md` | Regras do projeto, delegação por modelo, coordenação entre sessões, convenções |
-| `tools/` | Ferramentas genéricas: leitor/extrator de ISO (`extract_iso.py`), contêiner `fpk`, compressão `V3a`/LHA, texturas `zim`, módulos IOP, scripts do Ghidra (`tools/ghidra/`), pós-processamento do TOML, sincronização do C++ gerado |
-| `launcher/` | `ps2launcher.py`: valida o dump, extrai o necessário e inicia o port (`--fps`, `--pad-script`, `--shot-dir`, `--missing-log`, `--timeout`) |
-| `docs/` | Ferramentas instaladas e projetos similares |
+| `launcher-rs/` | Launcher em Rust (`ps2launch` CLI e `ps2launch-gui`): valida o dump, extrai o necessário e inicia o port. Ver `launcher-rs/README.md` |
+| `launcher/` | `ps2launcher.py`, o protótipo em Python do launcher |
+| `tools/` | Ferramentas genéricas: ISO (`extract_iso.py`), contêiner `fpk`, `V3a`/LHA, texturas `zim`, módulos IOP, scripts do Ghidra (`tools/ghidra/`), ciclo de recompilação, build (`build.ps1`), medição (`perf_run.ps1`), gráficos e regressão de imagem |
+| `docs/` | [Arquitetura](docs/ARCHITECTURE.md), ferramentas instaladas, projetos similares, aspectos legais |
 | `roteiro-video.md` | Roteiro de um vídeo de aprendizado sobre o processo, com o porquê de cada decisão |
 
 ## Fluxo (resumo)
-1. Colocar o dump no diretório do jogo e rodar `python -I launcher/ps2launcher.py verify --game <jogo>`.
+1. Colocar o dump no diretório do jogo e validar:
+   ```
+   cargo build --release --features gui --manifest-path launcher-rs\Cargo.toml
+   launcher-rs\target\release\ps2launch.exe verify --game <jogo>
+   ```
 2. Extrair o ELF e os módulos, analisar no Ghidra (extensão R5900) e exportar para o PS2Recomp.
-3. Recompilar, sincronizar o C++ gerado, compilar o runtime (sem LTCG) e rodar com pad virtual e capturas de tela.
+3. Recompilar, sincronizar o C++ gerado, compilar o runtime (sem LTCG) com `tools\build.ps1` e rodar com `ps2launch run` (pad virtual e capturas de tela opcionais).
+
+O passo a passo de um jogo está no repositório dele (`<jogo>/patches/README.md`: commit base do PS2Recomp, patches e build).
 
 ## Licenças e terceiros
 - O código gerado e o runtime derivam do **PS2Recomp** (GPL-3.0), clonado em `third_party/` (não versionado). Os patches ficam no repositório de cada jogo.
