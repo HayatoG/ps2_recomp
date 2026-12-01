@@ -302,6 +302,7 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 | Threads, etapas 0-2 | Quase nenhuma sincronização na cena 3D (1 leitura de CSR por quadro); determinismo provado por hash do stream do GS | Viável, mas com VU1 em ~6% o plano foi reordenado: GS primeiro |
 | Retomada (30/11) | Docs corrigidos; relatório recalculado na mesma janela (3,06 -> 28,31, ~9,3x); commit base `e563698` fixado; `ghost.toml` versionado com caminhos relativos | Documentação que não bate com os dados vira resultado inventado sem querer |
 | Janela rosa (30/11) | O runtime pintava magenta ("sem quadro") porque o `hw` entregava um 64x64 empacotado a uma cópia que espera linhas de 640; o teclado só chegava a essa janela | Uma janela só, que recebe o teclado e encerra o jogo |
+| Medição de 30/11 | Executável de 05/11 caiu de 28,3 para ~22,5 vsync/s no mesmo PC; janela única 26,0; com limite de 60 no loop do host 29,2 (~14,6 quadros/s) | Repetir a base antes de comparar; medir com a configuração que o jogador usa |
 
 ## Apêndice B — Glossário rápido (cards na tela)
 **ELF** · **R5900/EE** · **MMI** · **IOP / IRX** · **ISO9660** · **crt0** · **syscall** · **stripped** · **RTTI** · **LZSS/Huffman** · **GS (Graphics Synthesizer)** · **VU (Vector Unit)** · **Recompilação estática** · **Spike** · **Matching decomp**
@@ -348,6 +349,9 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 - ❌ Patch sem commit base escrito → ✅ três semanas depois o upstream já não aceitava o patch; fixar o hash do commit é parte do patch.
 - ❌ Conviver com uma segunda janela rosa porque "o jogo aparece na outra" → ✅ ela era um defeito: um quadro no formato errado, o teclado preso nela e o fechar da janela do jogo sem efeito. Quem apontou foi quem olhou a tela.
 - ❌ Corrigir o código do teclado sem testar (alterei o arquivo que parecia ser o do pad) → ✅ o teste mostrou botões intactos; o runtime lê o teclado em outro arquivo. Compilar sem erro não é funcionar.
+- ❌ Medir com o loop da janela sem limite "para não atrapalhar" → ✅ ele atrapalhava: o launcher usa 60 e rende ~12% a mais. Medir a configuração que o jogador usa.
+- ❌ Comparar o número de hoje com o de três semanas atrás → ✅ o executável antigo também caiu; sem rodar a base de novo eu teria culpado a mudança errada.
+- ❌ Falar "vsync/s" como se fosse FPS → ✅ a cena faz um quadro a cada dois vsyncs: 29 vsync/s são ~15 quadros por segundo.
 
 ## Rodada 7: licença, arquitetura e o plano para GPU, launcher e lojas
 
@@ -503,4 +507,14 @@ Antes de mexer em desempenho de novo, parei para conferir se o que eu tinha escr
 **A decisão.** Podia desenhar o jogo dentro da janela antiga, mas ela pertence a outra thread e a outra API gráfica; misturar as duas é receita de travamento mútuo. Preferi o caminho chato e seguro: a janela do jogo passa a ser a única visível, a antiga fica escondida, e o teclado e o botão de fechar da janela do jogo são repassados ao runtime. Uma variável de ambiente traz as duas de volta para depurar.
 
 **Como conferi.** Um script abre o jogo, conta as janelas visíveis, envia X, Enter e seta somente para a janela do jogo, lê no log o que o jogo recebeu e fecha a janela. Na primeira tentativa o teclado não chegou: eu tinha alterado o arquivo errado. Na segunda, os três botões chegaram e o processo saiu normalmente. [TELA: o log do pad mudando a cada tecla]
+
+## Rodada 14: o número que sumiu e a meta de 30
+
+**A meta.** Agora o objetivo é pelo menos 30 quadros por segundo dentro do jogo. Antes de correr atrás, precisei traduzir a minha própria métrica: eu media "vsyncs por segundo", e nessa cena o jogo desenha um quadro a cada dois. O PS2 original faz 25 quadros por segundo aqui; 30 é mais que o original. [TELA: régua com 15, 25 e 30]
+
+**O susto.** Rodei a mesma cena e veio 22 em vez de 28. Em vez de procurar o erro no código novo, rodei também o executável de três semanas atrás: ele caiu junto. A diferença está no PC ou no ambiente, e ainda não sei onde (`[PREENCHER]`). Fechei navegador e Discord: quase não mudou.
+
+**O que ajudou de verdade.** Esconder a janela que não servia para nada deu uns 16 a 20%. E descobri que as minhas medições deixavam o loop da janela rodando sem limite, milhares de voltas por segundo, enquanto o launcher usa 60. Com 60, a cena foi a 29 vsync/s, cerca de 15 quadros. [TELA: tabela das três configurações]
+
+**O saldo.** Metade do caminho até a velocidade original, e ainda mais longe dos 30. O próximo alvo é o chip vetorial emulado, que precisa sair da mesma thread do jogo.
 
