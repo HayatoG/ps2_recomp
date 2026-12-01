@@ -29,6 +29,7 @@ param(
     [string[]] $TomlOptions = @('low_memory_mode=true', 'output_worker_threads=8'),
     [string[]] $AddStubs = @(),   # ex.: 'ret0@0x002D3AD8' (liga a funcao nesse endereco a um handler do runtime)
     [switch] $PointerScan,        # cria funcoes nos alvos de ponteiros em dados/constantes (CreateFunctionsFromPointers.java)
+    [switch] $NoLazyVu0Mac,       # mantem todas as atualizacoes do MAC do VU0 no C++ gerado (tools/lazy_vu0_mac.py)
     [switch] $SkipBuild
 )
 
@@ -82,6 +83,14 @@ Step 'ps2_recomp' {
 }
 
 # 4. Sincronizar e compilar
+# O passe roda na saida do recompilador, antes de sincronizar: assim arquivos sem mudanca continuam identicos
+# aos da arvore de build e o ninja nao os recompila.
+if (-not $NoLazyVu0Mac) {
+    Step 'Flags do VU0 preguicosas' {
+        Push-Location $game
+        try { & python -I (Join-Path $root 'tools\lazy_vu0_mac.py') 'work\recomp\output' --apply } finally { Pop-Location }
+    }
+}
 Step 'Sincronizar C++ gerado' {
     Push-Location $game
     try { & python -I (Join-Path $root 'tools\sync_recomp_output.py') 'work\recomp\output' (Join-Path $BuildTree 'ps2xRuntime') } finally { Pop-Location }

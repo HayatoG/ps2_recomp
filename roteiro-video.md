@@ -305,6 +305,8 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 | Medição de 30/11 | Executável de 05/11 caiu de 28,3 para ~22,5 vsync/s no mesmo PC; janela única 26,0; com limite de 60 no loop do host 29,2 (~14,6 quadros/s) | Repetir a base antes de comparar; medir com a configuração que o jogador usa |
 | Build cego a cabeçalhos (30/11) | 32 de 59 objetos do runtime sem dependências registradas: página de código do terminal diferente da configurada | Corrigir a ferramenta antes de confiar nas medições |
 | Thread do VU1 corrigida (01/12) | Cópia do resto do pacote DMA a cada UNPACK; 29,6 -> 49,2 vsync/s (~24,6 de 25 quadros/s), imagem idêntica | Medir quem chama o sistema, não só que a thread está fora do exe |
+| Ritmo do jogo (01/12) | Ghidra: 2 vsyncs por quadro pedidos na inicialização; fator de tempo calculado pelos vsyncs do quadro | A 50 Hz o teto é 25; 30 exige vídeo a 60 Hz |
+| 30 quadros/s na cena 3D (01/12) | A 60 Hz: 49 -> 54,5 (memória e mutex) -> 56,6 (código gerado) -> 59,95 vsync/s (um vsync de folga para o VU1); oráculo idêntico | Depois de cada corte, medir de novo: o gargalo muda de lugar |
 
 ## Apêndice B — Glossário rápido (cards na tela)
 **ELF** · **R5900/EE** · **MMI** · **IOP / IRX** · **ISO9660** · **crt0** · **syscall** · **stripped** · **RTTI** · **LZSS/Huffman** · **GS (Graphics Synthesizer)** · **VU (Vector Unit)** · **Recompilação estática** · **Spike** · **Matching decomp**
@@ -357,6 +359,8 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 - ❌ Chamar de "espera" tudo o que o amostrador via fora do executável → ✅ era `memcpy`, que mora numa DLL do Windows; só a pilha mostrou quem chamava.
 - ❌ Três semanas de hipóteses (timer, yield, mutex) por leitura de código → ✅ uma medição de pilha achou a linha em minutos.
 - ❌ Anunciar que a cena "bate no limitador" por chegar a 49 de 50 → ✅ subir o limite para 60 mostrou que 49 é também o teto da máquina.
+- ❌ Sincronizar as duas threads em todo vsync "por segurança" → ✅ a segurança só era necessária na troca de tela; no resto, a espera jogava fora o paralelismo.
+- ❌ Supor que 20% da thread era o chip vetorial secundário porque o código parecia igual → ✅ continua sendo uma suposição; ainda vou medir quem chama.
 
 ## Rodada 7: licença, arquitetura e o plano para GPU, launcher e lojas
 
@@ -536,4 +540,18 @@ Antes de mexer em desempenho de novo, parei para conferir se o que eu tinha escr
 **O que falta.** Pedi 30 quadros. Subi o limite para 60 e a cena continuou em 49: agora quem não dá conta é a thread do jogo. E 30 quadros ainda mexem no ritmo do próprio jogo, que desenha um quadro a cada dois vsyncs de um vídeo PAL. `[PREENCHER: decisão e resultado]`
 
 Um detalhe que quase estragou tudo: descobri no meio do caminho que o meu build não percebia mudanças em arquivos de cabeçalho, porque o terminal escrevia acentos numa codificação diferente da que a ferramenta esperava.
+
+## Rodada 16: os 30 quadros
+
+**O ponto de partida.** A 60 vsyncs por segundo de limite, a cena dava 49. Faltavam 11, e eu medi quem gastava cada pedaço antes de mexer.
+
+**Primeiro corte: lixo.** O perfil mostrava a thread do jogo pedindo e devolvendo memória o tempo todo (um buffer novo a cada transferência de dados) e trancando uma porta (um mutex) milhares de vezes para perguntar "chegou alguma coisa?". Reaproveitar o buffer e só trancar quando há algo levou a cena a 54,5. [TELA: gráfico de barras 49 → 54,5]
+
+**Segundo corte: o código traduzido.** O tradutor gera, depois de quase toda conta vetorial, o cálculo de uns "sinalizadores" que quase ninguém lê: 8.543 de 13.891 eram jogados fora. E toda leitura de memória fazia várias perguntas antes de ler; agora o caso comum faz uma só. Dez minutos de rebuild por mais 2 vsyncs: 56,6.
+
+**Terceiro corte: esperar menos.** Com tudo mais leve, apareceu outra coisa: 15% do tempo a thread do jogo estava parada esperando a thread do chip vetorial terminar, em todo vsync. Só que o jogo desenha um quadro a cada dois vsyncs; essa parada no meio do quadro desfazia o paralelismo. Agora o chip vetorial pode ficar um vsync atrás, e a troca de tela continua esperando ele terminar. Resultado: 59,95 vsyncs por segundo, encostado no limitador, ou seja, **30 quadros por segundo**. [TELA: contador batendo em 60]
+
+**Como sei que não quebrei a imagem.** O resumo digital de tudo o que vai para a placa de vídeo, por 8.400 vsyncs, é o mesmo de antes. Para ele continuar valendo, o próprio "fechar o resumo do quadro" passou a entrar na fila, na ordem certa. E tirei capturas nas mesmas posições, antes e depois. Num primeiro olhar levei um susto: uma captura do executável novo tinha um retângulo translúcido que a do antigo não tinha. Em vez de aceitar ou descartar, capturei 33 quadros seguidos nas duas versões, e duas vezes na nova. O retângulo era a caixa de diálogo abrindo, e ela aparece nas duas. Lição: com o jogo correndo no relógio real, comparar uma foto só engana; compare sequências, e meça quanto duas corridas da *mesma* versão já diferem.
+
+**A pegadinha dos 30.** Abri o executável no Ghidra para entender o ritmo: o jogo pede 2 vsyncs por quadro. Numa TV europeia (50 Hz) isso dá 25 e nunca mais que isso. Para 30 eu preciso mentir sobre a TV e dizer que ela é de 60 Hz. A boa notícia é que o jogo calcula um fator de tempo a partir de quantos vsyncs cada quadro levou, então ele foi pensado para compensar quadros atrasados. A má notícia veio quando medi o divisor desse fator na memória: 50. Com a TV de mentira a 60, o jogo andaria 20% mais rápido. A ótima notícia veio logo depois: a função que grava o 50 aceita um "modo", e o próprio jogo tem telas de configuração NTSC e progressiva que a chamam com os outros modos, que gravam 60. Tem até um ajuste de 5/6 aplicado só no modo europeu, sinal de que o jogo foi feito em 60 e adaptado para 50. [TELA: a função no Ghidra, com os dois ramos]
 
