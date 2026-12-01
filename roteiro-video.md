@@ -307,11 +307,13 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 | Thread do VU1 corrigida (01/12) | Cópia do resto do pacote DMA a cada UNPACK; 29,6 -> 49,2 vsync/s (~24,6 de 25 quadros/s), imagem idêntica | Medir quem chama o sistema, não só que a thread está fora do exe |
 | Ritmo do jogo (01/12) | Ghidra: 2 vsyncs por quadro pedidos na inicialização; fator de tempo calculado pelos vsyncs do quadro | A 50 Hz o teto é 25; 30 exige vídeo a 60 Hz |
 | 30 quadros/s na cena 3D (01/12) | A 60 Hz: 49 -> 54,5 (memória e mutex) -> 56,6 (código gerado) -> 59,95 vsync/s (um vsync de folga para o VU1); oráculo idêntico | Depois de cada corte, medir de novo: o gargalo muda de lugar |
+| Velocidade a 60 Hz (01/12) | Divisor do tempo medido em 50; o jogo tem caminho NTSC/480p que usa 60; o port troca só o argumento da função | 59,94 vsync/s = 30 quadros/s na velocidade certa (uma cena) |
 
 ## Apêndice B — Glossário rápido (cards na tela)
 **ELF** · **R5900/EE** · **MMI** · **IOP / IRX** · **ISO9660** · **crt0** · **syscall** · **stripped** · **RTTI** · **LZSS/Huffman** · **GS (Graphics Synthesizer)** · **VU (Vector Unit)** · **Recompilação estática** · **Spike** · **Matching decomp**
 
 ## Apêndice C — Erros e acertos para citar (a parte mais didática)
+- **Acerto:** procurar se o próprio jogo já resolve o problema antes de remendar memória. A versão europeia trazia o caminho de 60 Hz pronto; bastou pedir.
 - ❌ Offsets do `fpk` absolutos → ✅ relativos ao `data_start` (validar com todos os arquivos).
 - ❌ "`pth` começa com `pBAX`" (premissa de um agente) → ✅ `pBAX` é banco de sons; `pth` é outra coisa.
 - ❌ Engine "Sega/Production I.G." (não confirmado) → ✅ Cavia como desenvolvedora (fonte checada).
@@ -537,7 +539,7 @@ Antes de mexer em desempenho de novo, parei para conferir se o que eu tinha escr
 
 **A prova.** Dois testes: velocidade (de 29,6 para 49,2 vsyncs por segundo, ou cerca de 24,6 dos 25 quadros originais) e fidelidade (o resumo digital de tudo o que vai para a placa de vídeo é idêntico com e sem a thread, por milhares de quadros). Só com os dois ela virou padrão do jogo.
 
-**O que falta.** Pedi 30 quadros. Subi o limite para 60 e a cena continuou em 49: agora quem não dá conta é a thread do jogo. E 30 quadros ainda mexem no ritmo do próprio jogo, que desenha um quadro a cada dois vsyncs de um vídeo PAL. `[PREENCHER: decisão e resultado]`
+**O que falta.** Pedi 30 quadros. Subi o limite para 60 e a cena continuou em 49: agora quem não dá conta é a thread do jogo. E 30 quadros ainda mexem no ritmo do próprio jogo, que desenha um quadro a cada dois vsyncs de um vídeo PAL. (A continuação está na rodada 16.)
 
 Um detalhe que quase estragou tudo: descobri no meio do caminho que o meu build não percebia mudanças em arquivos de cabeçalho, porque o terminal escrevia acentos numa codificação diferente da que a ferramenta esperava.
 
@@ -553,5 +555,7 @@ Um detalhe que quase estragou tudo: descobri no meio do caminho que o meu build 
 
 **Como sei que não quebrei a imagem.** O resumo digital de tudo o que vai para a placa de vídeo, por 8.400 vsyncs, é o mesmo de antes. Para ele continuar valendo, o próprio "fechar o resumo do quadro" passou a entrar na fila, na ordem certa. E tirei capturas nas mesmas posições, antes e depois. Num primeiro olhar levei um susto: uma captura do executável novo tinha um retângulo translúcido que a do antigo não tinha. Em vez de aceitar ou descartar, capturei 33 quadros seguidos nas duas versões, e duas vezes na nova. O retângulo era a caixa de diálogo abrindo, e ela aparece nas duas. Lição: com o jogo correndo no relógio real, comparar uma foto só engana; compare sequências, e meça quanto duas corridas da *mesma* versão já diferem.
 
-**A pegadinha dos 30.** Abri o executável no Ghidra para entender o ritmo: o jogo pede 2 vsyncs por quadro. Numa TV europeia (50 Hz) isso dá 25 e nunca mais que isso. Para 30 eu preciso mentir sobre a TV e dizer que ela é de 60 Hz. A boa notícia é que o jogo calcula um fator de tempo a partir de quantos vsyncs cada quadro levou, então ele foi pensado para compensar quadros atrasados. A má notícia veio quando medi o divisor desse fator na memória: 50. Com a TV de mentira a 60, o jogo andaria 20% mais rápido. A ótima notícia veio logo depois: a função que grava o 50 aceita um "modo", e o próprio jogo tem telas de configuração NTSC e progressiva que a chamam com os outros modos, que gravam 60. Tem até um ajuste de 5/6 aplicado só no modo europeu, sinal de que o jogo foi feito em 60 e adaptado para 50. [TELA: a função no Ghidra, com os dois ramos]
+**A pegadinha dos 30.** Abri o executável no Ghidra para entender o ritmo: o jogo pede 2 vsyncs por quadro. Numa TV europeia (50 Hz) isso dá 25 e nunca mais que isso. Para 30 eu preciso mentir sobre a TV e dizer que ela é de 60 Hz. A boa notícia é que o jogo calcula um fator de tempo a partir de quantos vsyncs cada quadro levou, então ele foi pensado para compensar quadros atrasados. A má notícia veio quando medi o divisor desse fator na memória: 50. Com a TV de mentira a 60, o jogo andaria 20% mais rápido. A ótima notícia veio logo depois: a função que grava o 50 aceita um "modo", e o próprio jogo tem telas de configuração NTSC e progressiva que a chamam com os outros modos, que gravam 60. Tem até um ajuste de 5/6 aplicado só no modo europeu, o que me parece sinal de que o jogo foi feito em 60 e adaptado para 50. [TELA: a função no Ghidra, com os dois ramos]
+
+**O conserto.** Eu podia simplesmente escrever 60 na memória. Não fiz: o mesmo "modo" também ajusta tempos que o jogo guarda em quadros. Então o meu código só troca o *argumento* da função: quando o jogo pede "PAL" e o port roda a 60 Hz, ele entrega "NTSC", e o jogo faz o resto sozinho, por um caminho que os próprios desenvolvedores escreveram. São poucas linhas, num arquivo específico deste jogo. Resultado: 59,94 vsyncs por segundo, 30 quadros, e o aviso de chamada e a caixa de diálogo agora aparecem alguns quadros "mais tarde", que é exatamente o certo quando o relógio do jogo volta a bater com o do mundo. O que ainda não conferi: os vídeos pré-gravados e o resto do jogo a 60 Hz. [TELA: lado a lado 50 Hz x 60 Hz ajustado]
 
