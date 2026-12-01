@@ -105,6 +105,12 @@ pub struct Settings {
     pub threads: Option<Threads>,
     pub hw_workers: Option<u32>,
     pub widescreen: Option<bool>,
+    /// Contador de FPS na tela (`PS2X_OVERLAY`).
+    pub overlay: Option<bool>,
+    /// Frequencia do video emulado (`PS2X_VIDEO_HZ`): 50 | 60; ausente = padrao do jogo.
+    pub video_hz: Option<u32>,
+    /// Quadros por segundo do jogo (`PS2X_GAME_FPS`): 60 = experimental, se o jogo suportar.
+    pub game_fps: Option<u32>,
     /// `false` faz o launcher sem argumentos jogar direto (como `--no-window`).
     pub show_window: Option<bool>,
 }
@@ -126,6 +132,9 @@ pub struct Resolved {
     pub threads: Option<Threads>,
     pub hw_workers: Option<u32>,
     pub widescreen: bool,
+    pub overlay: bool,
+    pub video_hz: Option<u32>,
+    pub game_fps: Option<u32>,
 }
 
 fn parse_bool(v: &str) -> Option<bool> {
@@ -182,6 +191,9 @@ impl Settings {
                 "hw_workers" => options::parse_hw_workers(&lower).ok().map(|n| s.hw_workers = Some(n)).is_some(),
                 "widescreen" => parse_bool(&lower).map(|b| s.widescreen = Some(b)).is_some(),
                 "show_window" => parse_bool(&lower).map(|b| s.show_window = Some(b)).is_some(),
+                "overlay" => parse_bool(&lower).map(|b| s.overlay = Some(b)).is_some(),
+                "video_hz" => options::parse_video_hz(&lower).ok().map(|n| s.video_hz = Some(n)).is_some(),
+                "game_fps" => options::parse_game_fps(&lower).ok().map(|n| s.game_fps = Some(n)).is_some(),
                 _ => {
                     warnings.push(format!("linha {}: chave desconhecida '{k}'", n + 1));
                     continue;
@@ -204,6 +216,9 @@ impl Settings {
             hw_cpuframe: self.hw_cpuframe.unwrap_or(false),
             threads: self.threads,
             hw_workers: self.hw_workers,
+            overlay: self.overlay.unwrap_or(false),
+            video_hz: self.video_hz,
+            game_fps: self.game_fps,
             ..Default::default()
         };
         match self.profile {
@@ -300,13 +315,25 @@ impl Settings {
             o.widescreen = true;
             o.from_cfg.insert("PS2X_WIDESCREEN");
         }
+        if !o.overlay && r.overlay {
+            o.overlay = true;
+            o.from_cfg.insert("PS2X_OVERLAY");
+        }
+        if o.video_hz.is_none() && r.video_hz.is_some() {
+            o.video_hz = r.video_hz;
+            o.from_cfg.insert("PS2X_VIDEO_HZ");
+        }
+        if o.game_fps.is_none() && r.game_fps.is_some() {
+            o.game_fps = r.game_fps;
+            o.from_cfg.insert("PS2X_GAME_FPS");
+        }
     }
 
     /// Texto completo, com as chaves definidas ativas e as demais comentadas.
     pub fn render(&self) -> String {
         let mut out = String::from(HEADER);
         let iso = self.iso.as_ref().map(|p| p.display().to_string());
-        let entries: [(&str, Option<String>, &str); 18] = [
+        let entries: [(&str, Option<String>, &str); 21] = [
             ("iso", iso, "Caminho da imagem do disco (ISO/BIN). Vazio = procurar pelo iso_glob na pasta do jogo."),
             ("profile", self.profile.map(|p| p.key().into()), "Perfil: original (cpu serial) | recommended (hw, escala 1, CRT off, cache auto) | deck (cpu-thread) | custom (usa as chaves abaixo)."),
             ("renderer", self.renderer.map(|r| r.key().into()), "Desenho (PS2X_GS): hw (padrao do perfil recomendado; GS por hardware em thread, o mais rapido) | cpu-thread (CPU em thread + faixas; alternativa se o hw falhar) | cpu (serial puro) | avancado: d3d11, hw-serial, cpu-bands. PS2X_GS no ambiente vence."),
@@ -324,6 +351,9 @@ impl Settings {
             ("threads", self.threads.map(|t| t.key().into()), "Threads experimentais (PS2X_THREADS): off | vu | vu-verify | iop. Em desenvolvimento; pode ser instavel. off desliga (mesmo que o jogo ligue por padrao); comentado = padrao do jogo."),
             ("hw_workers", self.hw_workers.map(|n| n.to_string()), "Threads de trabalho do renderer hw (PS2X_GS_HW_WORKERS): 0 desliga; comentado = automatico; so hw/hw-serial."),
             ("widescreen", self.widescreen.map(|b| bool_text(b).into()), "Planejado (PS2X_WIDESCREEN): ainda sem efeito no runtime: 0 | 1."),
+            ("overlay", self.overlay.map(|b| bool_text(b).into()), "Contador de FPS na tela (PS2X_OVERLAY): quadros novos do jogo e vsyncs por segundo; so na janela: 0 | 1."),
+            ("video_hz", self.video_hz.map(|n| n.to_string()), "Frequencia do video emulado (PS2X_VIDEO_HZ): 50 | 60. Comentado = padrao do jogo (game.toml)."),
+            ("game_fps", self.game_fps.map(|n| n.to_string()), "Quadros por segundo do jogo (PS2X_GAME_FPS): 30 = original | 60 = experimental (so jogos com suporte, pede video a 60 Hz e um PC rapido)."),
             ("show_window", self.show_window.map(|b| bool_text(b).into()), "1 = abrir esta janela ao iniciar; 0 = jogar direto (use --settings para reabrir)."),
         ];
         for (key, value, help) in entries {
@@ -365,7 +395,9 @@ fn default_text(key: &str) -> &'static str {
         "renderer" => "hw",
         "fps" => "60",
         "deck_fps" => "60",
-        "vsync" | "heartbeat" | "widescreen" | "hw_cpuframe" => "0",
+        "vsync" | "heartbeat" | "widescreen" | "hw_cpuframe" | "overlay" => "0",
+        "video_hz" => "60",
+        "game_fps" => "30",
         "threads" => "off",
         "hw_workers" => "0",
         "internal_scale" => "1",
@@ -437,6 +469,9 @@ mod tests {
             hw_workers: Some(2),
             vfs_cache_mb: Some(512),
             widescreen: Some(true),
+            overlay: Some(true),
+            video_hz: Some(50),
+            game_fps: Some(60),
             show_window: Some(true),
         };
         let (back, w) = Settings::parse(&s.render());

@@ -25,6 +25,15 @@ enum Tab {
 impl Tab {
     const ALL: [Tab; 3] = [Tab::Play, Tab::Picture, Tab::Controls];
 
+    /// Aba inicial: `PS2LAUNCH_TAB=imagem|controles` (capturas da janela e revisao); padrao Jogar.
+    fn initial() -> Tab {
+        match std::env::var("PS2LAUNCH_TAB").unwrap_or_default().to_ascii_lowercase().as_str() {
+            "imagem" | "picture" => Tab::Picture,
+            "controles" | "controls" => Tab::Controls,
+            _ => Tab::Play,
+        }
+    }
+
     fn step(self, by: isize) -> Tab {
         let i = Tab::ALL.iter().position(|t| *t == self).unwrap_or(0) as isize;
         Tab::ALL[(i + by).rem_euclid(3) as usize]
@@ -93,7 +102,7 @@ impl App {
             launch_after_extract: false,
             launching: false,
             message: None,
-            tab: Tab::Play,
+            tab: Tab::initial(),
             art,
             pad: Pad::new(),
             pad_name: None,
@@ -650,6 +659,7 @@ impl App {
             self.settings.heartbeat = Some(hb);
             self.dirty = true;
         }
+        self.draw_performance(ui);
         // --- opcoes avancadas / experimentais (sempre guardadas no cfg; so exportadas quando valem)
         let adv_open = r.hw_cpuframe || r.threads.is_some_and(|t| t != Threads::Off) || r.hw_workers.is_some();
         egui::CollapsingHeader::new(RichText::new(s.adv_opts_heading).font(theme::semibold(size::BODY)).color(P.muted))
@@ -697,6 +707,47 @@ impl App {
             Chip { value: 1u8, label: s.fullscreen, badge: Some(s.badge_soon), disabled: Some(s.soon_reason) },
         ];
         widgets::chips(ui, &soon, u8::MAX);
+    }
+
+    /// Overlay de FPS, frequencia do video e quadros do jogo (independem do perfil).
+    fn draw_performance(&mut self, ui: &mut egui::Ui) {
+        let s = self.s;
+        widgets::heading(ui, s.perf_heading);
+        let mut overlay = self.settings.overlay.unwrap_or(false);
+        if widgets::toggle(ui, &mut overlay, s.overlay_label, None).on_hover_text(s.overlay_note).changed() {
+            self.settings.overlay = Some(overlay);
+            self.dirty = true;
+        }
+        widgets::note(ui, s.overlay_note, P.muted);
+
+        widgets::heading(ui, s.video_hz_heading);
+        let game_hz: u32 = self.cfg.run_env.get("PS2X_VIDEO_HZ").and_then(|v| v.parse().ok()).unwrap_or_else(|| {
+            self.cfg.video_hz().parse().unwrap_or(60)
+        });
+        let default_label = format!("{} ({game_hz} Hz)", s.video_hz_default);
+        let opts = [
+            Chip { value: None, label: default_label.as_str(), badge: None, disabled: None },
+            Chip { value: Some(50u32), label: "50 Hz", badge: None, disabled: None },
+            Chip { value: Some(60u32), label: "60 Hz", badge: None, disabled: None },
+        ];
+        if let Some(v) = widgets::chips(ui, &opts, self.settings.video_hz) {
+            self.settings.video_hz = v;
+            self.dirty = true;
+        }
+        widgets::note(ui, s.video_hz_note, P.muted);
+
+        widgets::heading(ui, s.game_fps_heading);
+        let effective_hz = self.settings.video_hz.unwrap_or(game_hz);
+        let why = (effective_hz != 60).then_some(s.game_fps_needs_60hz);
+        let opts = [
+            Chip { value: 30u32, label: s.game_fps_original, badge: None, disabled: None },
+            Chip { value: 60u32, label: s.game_fps_60, badge: Some(s.badge_experimental), disabled: why },
+        ];
+        if let Some(v) = widgets::chips(ui, &opts, self.settings.game_fps.unwrap_or(30)) {
+            self.settings.game_fps = (v != 30).then_some(v);
+            self.dirty = true;
+        }
+        widgets::note(ui, s.game_fps_note, P.warm);
     }
 
     fn draw_controls(&mut self, ui: &mut egui::Ui) {

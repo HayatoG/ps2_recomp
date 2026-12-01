@@ -244,3 +244,21 @@ mod tests {
         assert_eq!(crt_strength_env(35), "0.35");
     }
 }
+
+/// Frequencia do video emulado (`PS2X_VIDEO_HZ`): 50 (PAL) ou 60 (NTSC).
+pub fn parse_video_hz(v: &str) -> Result<u32> {
+    match v.trim() {
+        "50" => Ok(50),
+        "60" => Ok(60),
+        other => Err(err!("frequencia de video invalida: '{other}' (50 | 60)")),
+    }
+}
+
+/// Quadros por segundo do jogo (`PS2X_GAME_FPS`): 30 (original) ou 60 (experimental).
+pub fn parse_game_fps(v: &str) -> Result<u32> {
+    match v.trim() {
+        "30" => Ok(30),
+        "60" => Ok(60),
+        other => Err(err!("quadros do jogo invalidos: '{other}' (30 | 60)")),
+    }
+}

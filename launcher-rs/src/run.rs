@@ -39,6 +39,12 @@ pub struct RunOptions {
     pub hw_workers: Option<u32>,
     /// Reservado (`PS2X_WIDESCREEN=1`): o runtime ainda nao tem efeito.
     pub widescreen: bool,
+    /// Contador de FPS na tela (`PS2X_OVERLAY=1`).
+    pub overlay: bool,
+    /// Frequencia do video emulado (`PS2X_VIDEO_HZ`); vence o padrao do jogo.
+    pub video_hz: Option<u32>,
+    /// Quadros por segundo do jogo (`PS2X_GAME_FPS`; 60 = experimental).
+    pub game_fps: Option<u32>,
     /// Variaveis `PS2X_*` cujo valor veio do `launcher.cfg` (e nao da linha de comando): o
     /// ambiente do processo vence essas (precedencia: CLI > ambiente > cfg > game.toml).
     pub from_cfg: BTreeSet<&'static str>,
@@ -156,6 +162,18 @@ pub fn build_env_with(cfg: &GameConfig, o: &RunOptions, process_env: &dyn Fn(&st
     }
     if o.widescreen {
         put("PS2X_WIDESCREEN", "1".into()); // planejado: ainda sem efeito no runtime
+    }
+    if o.overlay {
+        put("PS2X_OVERLAY", "1".into());
+    }
+    if let Some(hz) = o.video_hz {
+        put("PS2X_VIDEO_HZ", hz.to_string());
+    }
+    if let Some(f) = o.game_fps {
+        put("PS2X_GAME_FPS", f.to_string());
+    }
+    if env.get("PS2X_GAME_FPS").map(String::as_str) == Some("60") && env.get("PS2X_VIDEO_HZ").map(String::as_str) == Some("50") {
+        warn!("60 quadros por segundo pedem video a 60 Hz (PS2X_VIDEO_HZ=50 no momento): o jogo ignora");
     }
     env
 }
@@ -347,6 +365,17 @@ mod tests {
         let user = |k: &str| (k == "PS2X_VIDEO_HZ").then(|| "50".to_string());
         let env = build_env_with(&c, &RunOptions::default(), &user);
         assert!(!env.contains_key("PS2X_VIDEO_HZ"), "o ambiente do usuario deve vencer o game.toml");
+    }
+
+    #[test]
+    fn overlay_video_hz_and_game_fps_reach_the_runtime() {
+        let o = RunOptions { overlay: true, video_hz: Some(50), game_fps: Some(60), ..Default::default() };
+        let env = build_env_with(&cfg(), &o, &no_env);
+        assert_eq!(env["PS2X_OVERLAY"], "1");
+        assert_eq!(env["PS2X_VIDEO_HZ"], "50"); // a escolha do usuario vence o padrao da regiao
+        assert_eq!(env["PS2X_GAME_FPS"], "60");
+        let env = build_env_with(&cfg(), &RunOptions::default(), &no_env);
+        assert!(!env.contains_key("PS2X_OVERLAY") && !env.contains_key("PS2X_GAME_FPS"));
     }
 
     fn no_env(_: &str) -> Option<String> {

@@ -42,6 +42,9 @@ OPCOES:
     --vfs-cache-mb N  cache do VFS em MiB (PS2X_VFS_CACHE_MB; 0 desliga; ausente = automatico)
     --widescreen      reservado (PS2X_WIDESCREEN=1): planejado, ainda sem efeito
     --vsync           sincronia vertical (hw, hw-serial e d3d11)
+    --overlay         contador de FPS na tela (PS2X_OVERLAY; so na janela)
+    --video-hz N      frequencia do video emulado: 50 | 60 (PS2X_VIDEO_HZ; padrao do jogo)
+    --game-fps N      quadros por segundo do jogo: 30 | 60 (PS2X_GAME_FPS; 60 experimental)
     --heartbeat       uma linha por segundo com o estado do guest (diagnostico)
     --peek 0xA,0xB    enderecos do guest no heartbeat
     --timeout S       encerra o jogo apos S segundos
@@ -116,6 +119,9 @@ fn parse(argv: Vec<String>) -> Result<Option<Cli>> {
             "--threads" => cli.run.threads = Some(options::parse_threads(&next_value(&mut it, &a)?)?),
             "--hw-workers" => cli.run.hw_workers = Some(options::parse_hw_workers(&next_value(&mut it, &a)?)?),
             "--vsync" => cli.run.vsync = Some(true),
+            "--overlay" => cli.run.overlay = true,
+            "--video-hz" => cli.run.video_hz = Some(options::parse_video_hz(&next_value(&mut it, &a)?)?),
+            "--game-fps" => cli.run.game_fps = Some(options::parse_game_fps(&next_value(&mut it, &a)?)?),
             "--peek" => cli.run.peek = Some(next_value(&mut it, &a)?),
             "--timeout" => cli.run.timeout_secs = Some(next_value(&mut it, &a)?.parse().map_err(|_| err!("--timeout espera um numero"))?),
             "--" => {
