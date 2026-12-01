@@ -591,9 +591,16 @@ impl App {
         widgets::heading(ui, s.more_heading);
         let soon = [
             Chip { value: 0u8, label: s.widescreen_label, badge: Some(s.badge_planned), disabled: Some(s.widescreen_reason) },
-            Chip { value: 1u8, label: s.fullscreen, badge: Some(s.badge_soon), disabled: Some(s.fullscreen_reason) },
         ];
         widgets::chips(ui, &soon, u8::MAX);
+        // Tela cheia independe do perfil (como o FPS na tela): nao troca para Personalizado.
+        let mut fullscreen = self.settings.fullscreen.unwrap_or(false);
+        let why = (!is_hw).then_some(s.fullscreen_reason);
+        if widgets::toggle(ui, &mut fullscreen, s.fullscreen, why).changed() {
+            self.settings.fullscreen = Some(fullscreen);
+            self.dirty = true;
+        }
+        widgets::note(ui, if is_hw { s.fullscreen_note } else { s.fullscreen_reason }, P.muted);
 
         // --- CRT
         widgets::heading(ui, s.crt_heading);
@@ -865,6 +872,9 @@ fn summary(s: &Strings, r: &crate::settings::Resolved, video_hz: u32) -> String 
     parts.push(format!("{hz} Hz"));
     if r.game_fps == Some(60) && hz == 60 {
         parts.push(fill(s.summary_game_fps, &[&60]));
+    }
+    if r.fullscreen && r.renderer.map_or(false, |x| crate::options::is_hw(x.key())) {
+        parts.push(s.summary_fullscreen.to_string());
     }
     if r.overlay {
         parts.push(s.summary_overlay.to_string());

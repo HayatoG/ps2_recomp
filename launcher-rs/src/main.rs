@@ -43,6 +43,7 @@ OPCOES:
     --widescreen      reservado (PS2X_WIDESCREEN=1): planejado, ainda sem efeito
     --vsync           sincronia vertical (hw, hw-serial e d3d11)
     --overlay         contador de FPS na tela (PS2X_OVERLAY; so na janela)
+    --fullscreen      tela cheia sem borda (PS2X_FULLSCREEN; so hw; Alt+Enter ou F11 alternam)
     --video-hz N      frequencia do video emulado: 50 | 60 (PS2X_VIDEO_HZ; padrao do jogo)
     --game-fps N      quadros por segundo do jogo: 30 | 60 (PS2X_GAME_FPS; 60 experimental)
     --heartbeat       uma linha por segundo com o estado do guest (diagnostico)
@@ -119,6 +120,7 @@ fn parse(argv: Vec<String>) -> Result<Option<Cli>> {
             "--hw-workers" => cli.run.hw_workers = Some(options::parse_hw_workers(&next_value(&mut it, &a)?)?),
             "--vsync" => cli.run.vsync = Some(true),
             "--overlay" => cli.run.overlay = true,
+            "--fullscreen" => cli.run.fullscreen = true,
             "--video-hz" => cli.run.video_hz = Some(options::parse_video_hz(&next_value(&mut it, &a)?)?),
             "--game-fps" => cli.run.game_fps = Some(options::parse_game_fps(&next_value(&mut it, &a)?)?),
             "--peek" => cli.run.peek = Some(next_value(&mut it, &a)?),

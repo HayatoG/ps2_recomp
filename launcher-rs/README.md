@@ -33,11 +33,11 @@ target\release\ps2launch-gui.exe --game ..\ghost_pc --check    # valida dump + p
   escolhas" com o resumo atual, ex.: "Hardware (GPU) . 2x . 60 Hz . FPS na tela", e dados extraidos com
   botao Extrair e progresso), Imagem e Controles (so leitura). A aba Imagem rola e tem tres grupos:
   **Imagem** (renderizador + "Outros renderizadores" recolhido, resolucao interna 1x-8x so Hardware,
-  "Tela": Widescreen/Tela cheia desabilitados com o motivo, filtro CRT), **Desempenho** (Mostrar FPS,
+  "Tela": Tela cheia (só hw) e Widescreen desabilitado com o motivo, filtro CRT), **Desempenho** (Mostrar FPS,
   frequencia do video 50/60 Hz, quadros por segundo do jogo 30/60 experimental, limite de FPS, VSync)
   e **Avancado** (recolhido; abre sozinho se algo dele estiver ligado): cache de arquivos, threads de
   rasterizacao, fila do GS, modo de diagnostico, quadro composto na CPU, threads experimentais, workers
-  do hw. Tela cheia e Widescreen ainda nao existem no runtime (nenhuma variavel `PS2X_*` e exportada).
+  do hw. Tela cheia (`PS2X_FULLSCREEN=1`) é sem borda, cobre o monitor e mantém a imagem 4:3; Alt+Enter ou F11 alternam durante o jogo. Widescreen ainda não existe no runtime.
   Cada opcao e a variavel que ela exporta estao na tabela de "Opcoes e variaveis" abaixo.
   `PS2LAUNCH_TAB=imagem|controles` e `PS2LAUNCH_SCROLL=<px>` abrem a janela numa aba/rolagem (revisao).
 - Jogar salva o `launcher.cfg`, inicia o port desacoplado e fecha a janela; se o port cair em ate
@@ -54,7 +54,7 @@ target\release\ps2launch-gui.exe --game ..\ghost_pc --check    # valida dump + p
 
 `<jogo>/launcher.cfg` (`chave = valor`, `#` comenta), gerado comentado na primeira execucao (CLI ou
 janela). Chaves: `iso`, `profile`, `renderer`, `fps`, `deck_fps`, `vsync`, `heartbeat`, `internal_scale`,
-`crt`, `crt_strength`, `bands`, `queue_kb`, `vfs_cache_mb`, `widescreen`, `overlay`, `video_hz`, `game_fps`, `show_window`.
+`crt`, `crt_strength`, `bands`, `queue_kb`, `vfs_cache_mb`, `widescreen`, `overlay`, `fullscreen`, `video_hz`, `game_fps`, `show_window`.
 
 **Precedencia** (maior para menor): linha de comando > ambiente do processo (`PS2X_*` ja definidas)
 > `launcher.cfg` > `game.toml` (`[run.env]`). So a linha de comando sobrescreve uma variavel que o
@@ -106,6 +106,7 @@ launcher registra o aviso quando ignora).
 | `--fps N` / `--fps-limit N` | `fps` | `PS2X_TARGET_FPS` | 0 = ilimitado (gasta uma thread do driver) |
 | `--widescreen` | `widescreen` | `PS2X_WIDESCREEN=1` | **planejado**: sem efeito no runtime ainda |
 | `--overlay` | `overlay` | `PS2X_OVERLAY=1` | contador de FPS na janela do jogo (nao aparece nas capturas) |
+| `--fullscreen` | `fullscreen` | `PS2X_FULLSCREEN=1` | tela cheia sem borda (so hw); Alt+Enter ou F11 alternam no jogo |
 | `--video-hz N` | `video_hz` | `PS2X_VIDEO_HZ` | 50 ou 60; vence o padrao da regiao |
 | `--game-fps N` | `game_fps` | `PS2X_GAME_FPS` | 30 (padrao, nada exportado) ou 60 (experimental; pede video a 60 Hz) |
 | `--heartbeat` | `heartbeat` | `PS2X_HEARTBEAT` | diagnostico |

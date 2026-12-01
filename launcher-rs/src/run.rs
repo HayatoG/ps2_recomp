@@ -41,6 +41,8 @@ pub struct RunOptions {
     pub widescreen: bool,
     /// Contador de FPS na tela (`PS2X_OVERLAY=1`).
     pub overlay: bool,
+    /// Tela cheia sem borda (`PS2X_FULLSCREEN=1`, so hw; Alt+Enter/F11 alternam no jogo).
+    pub fullscreen: bool,
     /// Frequencia do video emulado (`PS2X_VIDEO_HZ`); vence o padrao do jogo.
     pub video_hz: Option<u32>,
     /// Quadros por segundo do jogo (`PS2X_GAME_FPS`; 60 = experimental).
@@ -165,6 +167,9 @@ pub fn build_env_with(cfg: &GameConfig, o: &RunOptions, process_env: &dyn Fn(&st
     }
     if o.overlay {
         put("PS2X_OVERLAY", "1".into());
+    }
+    if o.fullscreen {
+        put("PS2X_FULLSCREEN", "1".into());
     }
     if let Some(hz) = o.video_hz {
         put("PS2X_VIDEO_HZ", hz.to_string());
@@ -369,13 +374,14 @@ mod tests {
 
     #[test]
     fn overlay_video_hz_and_game_fps_reach_the_runtime() {
-        let o = RunOptions { overlay: true, video_hz: Some(50), game_fps: Some(60), ..Default::default() };
+        let o = RunOptions { overlay: true, fullscreen: true, video_hz: Some(50), game_fps: Some(60), ..Default::default() };
         let env = build_env_with(&cfg(), &o, &no_env);
         assert_eq!(env["PS2X_OVERLAY"], "1");
+        assert_eq!(env["PS2X_FULLSCREEN"], "1");
         assert_eq!(env["PS2X_VIDEO_HZ"], "50"); // a escolha do usuario vence o padrao da regiao
         assert_eq!(env["PS2X_GAME_FPS"], "60");
         let env = build_env_with(&cfg(), &RunOptions::default(), &no_env);
-        assert!(!env.contains_key("PS2X_OVERLAY") && !env.contains_key("PS2X_GAME_FPS"));
+        assert!(!env.contains_key("PS2X_OVERLAY") && !env.contains_key("PS2X_GAME_FPS") && !env.contains_key("PS2X_FULLSCREEN"));
     }
 
     fn no_env(_: &str) -> Option<String> {
