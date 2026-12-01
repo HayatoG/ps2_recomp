@@ -303,6 +303,8 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 | Retomada (30/11) | Docs corrigidos; relatório recalculado na mesma janela (3,06 -> 28,31, ~9,3x); commit base `e563698` fixado; `ghost.toml` versionado com caminhos relativos | Documentação que não bate com os dados vira resultado inventado sem querer |
 | Janela rosa (30/11) | O runtime pintava magenta ("sem quadro") porque o `hw` entregava um 64x64 empacotado a uma cópia que espera linhas de 640; o teclado só chegava a essa janela | Uma janela só, que recebe o teclado e encerra o jogo |
 | Medição de 30/11 | Executável de 05/11 caiu de 28,3 para ~22,5 vsync/s no mesmo PC; janela única 26,0; com limite de 60 no loop do host 29,2 (~14,6 quadros/s) | Repetir a base antes de comparar; medir com a configuração que o jogador usa |
+| Build cego a cabeçalhos (30/11) | 32 de 59 objetos do runtime sem dependências registradas: página de código do terminal diferente da configurada | Corrigir a ferramenta antes de confiar nas medições |
+| Thread do VU1 corrigida (01/12) | Cópia do resto do pacote DMA a cada UNPACK; 29,6 -> 49,2 vsync/s (~24,6 de 25 quadros/s), imagem idêntica | Medir quem chama o sistema, não só que a thread está fora do exe |
 
 ## Apêndice B — Glossário rápido (cards na tela)
 **ELF** · **R5900/EE** · **MMI** · **IOP / IRX** · **ISO9660** · **crt0** · **syscall** · **stripped** · **RTTI** · **LZSS/Huffman** · **GS (Graphics Synthesizer)** · **VU (Vector Unit)** · **Recompilação estática** · **Spike** · **Matching decomp**
@@ -352,6 +354,9 @@ Medir só o primeiro engana: você pode apresentar 200 imagens por segundo e o j
 - ❌ Medir com o loop da janela sem limite "para não atrapalhar" → ✅ ele atrapalhava: o launcher usa 60 e rende ~12% a mais. Medir a configuração que o jogador usa.
 - ❌ Comparar o número de hoje com o de três semanas atrás → ✅ o executável antigo também caiu; sem rodar a base de novo eu teria culpado a mudança errada.
 - ❌ Falar "vsync/s" como se fosse FPS → ✅ a cena faz um quadro a cada dois vsyncs: 29 vsync/s são ~15 quadros por segundo.
+- ❌ Chamar de "espera" tudo o que o amostrador via fora do executável → ✅ era `memcpy`, que mora numa DLL do Windows; só a pilha mostrou quem chamava.
+- ❌ Três semanas de hipóteses (timer, yield, mutex) por leitura de código → ✅ uma medição de pilha achou a linha em minutos.
+- ❌ Anunciar que a cena "bate no limitador" por chegar a 49 de 50 → ✅ subir o limite para 60 mostrou que 49 é também o teto da máquina.
 
 ## Rodada 7: licença, arquitetura e o plano para GPU, launcher e lojas
 
@@ -517,4 +522,18 @@ Antes de mexer em desempenho de novo, parei para conferir se o que eu tinha escr
 **O que ajudou de verdade.** Esconder a janela que não servia para nada deu uns 16 a 20%. E descobri que as minhas medições deixavam o loop da janela rodando sem limite, milhares de voltas por segundo, enquanto o launcher usa 60. Com 60, a cena foi a 29 vsync/s, cerca de 15 quadros. [TELA: tabela das três configurações]
 
 **O saldo.** Metade do caminho até a velocidade original, e ainda mais longe dos 30. O próximo alvo é o chip vetorial emulado, que precisa sair da mesma thread do jogo.
+
+## Rodada 15: o defeito que se disfarçava de espera
+
+**O mistério.** Havia semanas que colocar o chip vetorial numa thread própria, que deveria acelerar, deixava o jogo cinco vezes mais lento. O amostrador dizia que 91% do tempo a thread do jogo estava "fora do programa". Eu li isso como espera e criei três teorias sobre o agendador do Windows. [TELA: gráfico 29 contra 4,5]
+
+**A ferramenta.** Ensinei o amostrador a andar na pilha: quando a amostra cai numa DLL do sistema, ele anota qual função minha estava logo acima. Resultado: 11.853 de 12.123 amostras na mesma linha, uma cópia de memória.
+
+**O defeito.** Cada comando de descompactação de dados copiava para a fila **todo o resto do pacote**, não só o seu pedaço. Mil comandos num pacote, mil cópias cada vez menores: custo quadrático. A correção é uma linha: copiar só o que o comando lê, mais quatro bytes. [TELA: pacote DMA sendo copiado repetidas vezes]
+
+**A prova.** Dois testes: velocidade (de 29,6 para 49,2 vsyncs por segundo, ou cerca de 24,6 dos 25 quadros originais) e fidelidade (o resumo digital de tudo o que vai para a placa de vídeo é idêntico com e sem a thread, por milhares de quadros). Só com os dois ela virou padrão do jogo.
+
+**O que falta.** Pedi 30 quadros. Subi o limite para 60 e a cena continuou em 49: agora quem não dá conta é a thread do jogo. E 30 quadros ainda mexem no ritmo do próprio jogo, que desenha um quadro a cada dois vsyncs de um vídeo PAL. `[PREENCHER: decisão e resultado]`
+
+Um detalhe que quase estragou tudo: descobri no meio do caminho que o meu build não percebia mudanças em arquivos de cabeçalho, porque o terminal escrevia acentos numa codificação diferente da que a ferramenta esperava.
 
