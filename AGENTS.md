@@ -18,7 +18,7 @@ Instruções para agentes de IA (e humanos). Ao trabalhar em um jogo, leia este 
 - **Tudo que é específico de um jogo vai dentro do diretório dele**: dump/ISO, `work/` (extraído), `logs/`, `docs/` (módulos, símbolos, formatos), `src/` (código do port) e `launcher/`. Inclui endereços, nomes de função, formatos de arquivo e hashes do jogo.
 - **A raiz só tem o que serve a qualquer jogo**: `AGENTS.md`, `refs.txt`, `tools/` (genéricas, recebendo caminhos por argumento, sem nada hardcoded de um jogo), `docs/` genérico (ferramentas, método, projetos similares), e futuramente código-base reutilizável (runtime/camada de port comum).
 - Ferramenta nova nasce genérica na raiz; se for só de um jogo, fica em `<jogo>/tools/`. Código reutilizável descoberto num jogo deve ser promovido para a raiz.
-- Para adicionar um jogo: criar `<jogo>/` com `AGENTS.md`, `docs/`, `src/`, `launcher/`, `logs/.gitkeep`; o `.gitignore` da raiz já protege `work/`, `dump/`, `logs/*`, imagens e binários em qualquer subdiretório.
+- Para adicionar um jogo: `tools/new_game.ps1 -Dir <jogo> -Name … -Serial … -Region … -GitInit` cria `<jogo>/` (repositório próprio, acrescentado ao `.gitignore` da raiz) com `AGENTS.md`, `README.md`, `game.toml`, `.gitignore`, `docs/`, `src/`, `launcher/`, `pad_scripts/`, `patches/`, `logs/.gitkeep`. Depois seguir `docs/porting-playbook.md`.
 - Rode as ferramentas **a partir do diretório do jogo** (`cd ghost_pc` e `python -I ../tools/...`) para que `work/` e `logs/` fiquem relativos a ele.
 
 ## Regras inegociáveis (definidas pelo usuário em `refs.txt` e nas instruções; valem para todos os jogos)

@@ -19,10 +19,12 @@ Base genérica de ferramentas, regras e método para **decompilar e portar jogos
 | `launcher-rs/` | Launcher em Rust (`ps2launch` CLI e `ps2launch-gui`): valida o dump, extrai o necessário e inicia o port. Ver `launcher-rs/README.md` |
 | `launcher/` | `ps2launcher.py`, o protótipo em Python do launcher |
 | `tools/` | Ferramentas genéricas: ISO (`extract_iso.py`), contêiner `fpk`, `V3a`/LHA, texturas `zim`, módulos IOP, scripts do Ghidra (`tools/ghidra/`), ciclo de recompilação, build (`build.ps1`), medição (`perf_run.ps1`), gráficos e regressão de imagem |
-| `docs/` | [Arquitetura](docs/ARCHITECTURE.md), ferramentas instaladas, projetos similares, aspectos legais |
+| `docs/` | **[Guia de port](docs/porting-playbook.md)** (do dump ao jogo rodando, para qualquer jogo), [Arquitetura](docs/ARCHITECTURE.md), ferramentas instaladas, projetos similares, aspectos legais |
 | `roteiro-video.md` | Roteiro de um vídeo de aprendizado sobre o processo, com o porquê de cada decisão |
 
 ## Fluxo (resumo)
+0. Criar o esqueleto de um jogo novo: `.	ools
+ew_game.ps1 -Dir <jogo> -Name "<Nome>" -Serial SLUS_123.45 -Region NTSC-U -GitInit` (passo a passo completo em [`docs/porting-playbook.md`](docs/porting-playbook.md)).
 1. Colocar o dump no diretório do jogo e validar:
    ```
    cargo build --release --features gui --manifest-path launcher-rs\Cargo.toml
