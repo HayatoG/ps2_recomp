@@ -43,6 +43,7 @@ Total: **81 variáveis** lidas pelo `ps2xRuntime`, mais 4 fora dele (seção 12)
 | `PS2X_HOST_WINDOW` | exatamente `1` liga; padrão desligado | Mantém a janela do host (raylib) visível mesmo quando o backend apresenta na própria janela. Por padrão ela é escondida para haver uma janela só | Duas janelas; diagnóstico | `hw`, `hw-serial`, `d3d11` | não |
 | `PS2X_GS_QUEUE_KB` | inteiro em KiB (`0` ou inválido = padrão); padrão 32768 (32 MiB) | Capacidade da fila de comandos entre o jogo e a thread do GS | Fila menor reduz a latência de exibição (o README do launcher cita 8192) e faz o jogo esperar mais cedo | `cpu-thread`, `hw` | `--queue-kb N` (256..262144) |
 | `PS2X_GS_GIF_STATE` | começa com `0` = analisador antigo; padrão (desde 01/12/2026): com estado | Analisador de pacotes GIF com estado, como o hardware: uma tag cortada pelo fim do pacote continua no próximo pacote do mesmo caminho. `0` volta ao analisador sem estado, que perde o resto da tag | `0` é só para comparação: **muda a imagem** (reintroduz falhas visuais) | Todos (frontend do GS) | não |
+| `PS2X_GS_FIELD_BOB` | `1` liga; padrão desligado (desde 01/12/2026) | No modo de campo (SMODE2 INT=1, FFMD=0) o backend de CPU mostra um campo só com as linhas dobradas ("bob"), como antes. Desligado, mostra o quadro inteiro ("weave"), igual ao `hw` | Só comparação; metade da resolução vertical e tremor de 1 linha | `cpu`, `cpu-thread`, `cpu-bands` (e o quadro do `hw` montado na CPU) | não |
 
 ### 3.1 Rasterizador em faixas (CPU)
 
@@ -198,6 +199,8 @@ Vivem no arquivo de overrides de cada jogo, não no runtime genérico. Hoje só 
 | Variável | Onde | Valores e padrão | O que faz | Custo / efeito colateral | Launcher |
 |---|---|---|---|---|---|
 | `PS2X_GAME_FPS` | **só ghost_pc** (`src/lib/ghost_overrides.cpp`) | exatamente `60` liga; qualquer outro valor (ou ausente) = intervalo original do jogo | Pede 1 vblank por quadro do jogo (o original usa 2), de modo que o jogo desenhe 60 imagens novas por segundo se o host acompanhar; o passo de tempo se ajusta sozinho | **Experimental.** Exige `PS2X_VIDEO_HZ=60`; com outro valor é ignorada com aviso. Pede um PC rápido. Detalhes em `ghost_pc/docs/frame-pacing.md` | `--game-fps 30\|60` |
+| `PS2X_GHOST_NATIVE` | **só ghost_pc** (`ghost_overrides.cpp` + `ps2_native_localized*.h`) | `0` desliga; padrão ligado (se o `.inc` gerado existir) | Instala as cópias "localizadas" das funções de colisão (`FUN_001bf940`, `FUN_001bf590` e fragmentos), geradas por `tools/localize_guest_functions.py`: mesmas instruções, registradores do guest em variáveis locais | Resultado idêntico por construção (oráculo igual); ~1,9x mais rápidas | não |
+| `PS2X_GHOST_NATIVE_VERIFY` | **só ghost_pc** | `1` = compara registradores, páginas escritas e scratchpad; `full` = toda a RDRAM | O jogo roda o original e a cópia roda numa sombra; divergência imprime `[ghost_native] VERIFY DIVERGENCE` e um resumo no fim | Lento (`full` muito lento); só validação. `PS2X_GHOST_NATIVE_VERIFY_EVERY=N` verifica 1 a cada N | não |
 
 Também **só ghost_pc**: com `PS2X_VIDEO_HZ=60` (o padrão do runtime), o mesmo arquivo troca a rotina de temporização de vídeo do jogo pelo caminho de 60 Hz do próprio jogo, para ele não rodar 20 % rápido. Não é uma variável nova, é um efeito de `PS2X_VIDEO_HZ` específico desse jogo.
 

@@ -110,7 +110,10 @@ Defeitos de emulação já resolvidos (procure primeiro por eles):
   `ghost_pc`: `docs/frame-pacing.md`).
 - Ordem de ataque do desempenho que funcionou: VU1 em thread própria (`PS2X_THREADS=vu`), GS por GPU (`PS2X_GS=hw`),
   executor nativo de VU, otimizações do código gerado (macros VU0, flags MAC mortas com `tools/lazy_vu0_mac.py`),
-  e funções quentes do jogo substituídas por versões nativas com modo de verificação.
+  e funções quentes do jogo substituídas por versões nativas com modo de verificação. O caminho mais barato para
+  estas é `tools/localize_guest_functions.py`: reescreve o C++ gerado de funções listadas com os registradores do guest
+  em variáveis locais (mesmas expressões, mesmos checkpoints: oráculo igual por construção); no `ghost_pc` deu 1,9x nas
+  rotinas de colisão (`ghost_pc/docs/native-collision.md`).
 - Sempre: oráculo idêntico, regressão de imagem e medição na mesma rota antes de cada commit.
 
 ## 8. Launcher e distribuição

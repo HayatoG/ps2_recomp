@@ -95,6 +95,17 @@ Step 'Sincronizar C++ gerado' {
     Push-Location $game
     try { & python -I (Join-Path $root 'tools\sync_recomp_output.py') 'work\recomp\output' (Join-Path $BuildTree 'ps2xRuntime') } finally { Pop-Location }
 }
+# Copias "localizadas" (registradores do guest em locais C++) das funcoes listadas em <jogo>\recomp\localize.txt,
+# feitas a partir do C++ ja sincronizado (com o passe do MAC) e gravadas ao lado dele (tools/localize_guest_functions.py).
+# Precisam ser refeitas a cada recompilacao: sao derivadas do codigo gerado.
+if (Test-Path (Join-Path $game 'recomp\localize.txt')) {
+    Step 'Copias localizadas' {
+        Push-Location $game
+        try {
+            & python -I (Join-Path $root 'tools\localize_guest_functions.py') --runner (Join-Path $BuildTree 'ps2xRuntime\src\runner') --spec 'recomp\localize.txt'
+        } finally { Pop-Location }
+    }
+}
 if (-not $SkipBuild) {
     Step 'Build (ninja incremental)' {
         $p = Start-Process -FilePath cmd.exe -ArgumentList '/c', $BuildBat -Wait -PassThru -WindowStyle Hidden `
