@@ -628,3 +628,11 @@ Um detalhe que quase estragou tudo: descobri no meio do caminho que o meu build 
 **O resultado (honesto).** Média de 47,5 para 48,7; os piores trechos melhoraram mais (10% piores: 36 para 43; pior segundo: 30 para 37). Ganhamos menos na média do que as contas prometiam, o que quer dizer que agora outra parte manda no ritmo. [PREENCHER: gargalo seguinte e resultado]
 
 **Lição.** Otimização que não pode mudar o jogo precisa de uma prova a cada passo: oráculo, verificação lado a lado, regressão de imagem. E ganho no banco de testes não é ganho no jogo: só a medida na rota real diz a verdade.
+
+## Rodada 22: o upscaling que passou a aparecer
+
+**O que faltava.** Em escala 2x ou 4x, o jogo lê a própria tela como textura para o pós-processamento, e essa leitura voltava para a imagem em 1x. A correção faz o renderizador ler os pixels do alvo na resolução interna, inclusive quando a textura enxerga esses pixels em outro formato (o byte é achado pelo endereço). [TELA: recorte 1x|2x|4x antes e depois]
+
+**Como medimos.** Reproduzimos três gravações da GPU e comparamos com o renderizador de CPU (PSNR, quanto maior, mais parecido). Em 1x nada mudou. No quadro exibido em 2x: 28,11 para 31,04, 31,83 para 36,33 e 27,09 para 30,31 dB; em 4x: 26,51 para 28,85, 30,62 para 34,08 e 25,66 para 28,45 dB. A referência é a CPU em 1x, então o número não mede "quão nítido ficou": mede se a imagem ampliada parou de se afastar da certa. [PREENCHER: avaliação visual jogando]
+
+**Um susto de processo.** A sessão de trabalho caiu no meio de uma depuração e deixou linhas temporárias de diagnóstico no código. Antes de publicar: tirar as linhas, recompilar e refazer o oráculo e as comparações.
