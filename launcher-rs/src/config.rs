@@ -1,6 +1,6 @@
 //! Leitura do `game.toml` (mesmo formato do launcher Python). Nada aqui e conteudo do jogo:
 //! so identificacao e hashes para validar o dump do usuario.
-use crate::{err, error::Result};
+use crate::{err, error::Result, options::Threads};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -115,6 +115,11 @@ impl GameConfig {
             art_focus: raw.art.focus.map(|[x, y]| [x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]).unwrap_or([0.5, 0.45]),
             serial,
         })
+    }
+
+    /// Modo de threads que o jogo liga por padrao (`[run.env] PS2X_THREADS` do game.toml).
+    pub fn default_threads(&self) -> Threads {
+        self.run_env.get("PS2X_THREADS").and_then(|v| Threads::parse(v)).unwrap_or(Threads::Off)
     }
 
     /// Frequencia de video do guest por regiao (PAL = 50 Hz; o runtime assume 60 por padrao).

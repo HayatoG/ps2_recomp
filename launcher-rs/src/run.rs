@@ -60,7 +60,9 @@ pub fn build_env_with(cfg: &GameConfig, o: &RunOptions, process_env: &dyn Fn(&st
     let mut env = BTreeMap::new();
     // game.toml (menor precedencia): o ambiente do usuario vence.
     for (k, v) in std::iter::once(("PS2X_VIDEO_HZ".to_string(), cfg.video_hz().to_string())).chain(cfg.run_env.clone()) {
-        if process_env(&k).is_none() {
+        // "threads off" escolhido pelo usuario vence um modo de threads ligado por padrao no game.toml.
+        let disabled = k == "PS2X_THREADS" && o.threads == Some(Threads::Off);
+        if process_env(&k).is_none() && !disabled {
             env.insert(k, v);
         }
     }
@@ -404,6 +406,10 @@ mod tests {
         assert_eq!(cpu["PS2X_THREADS"], "vu");
         let off = RunOptions { threads: Some(Threads::Off), ..Default::default() };
         assert!(!build_env_with(&cfg(), &off, &no_env).contains_key("PS2X_THREADS"));
+        let mut game = cfg();
+        game.run_env.insert("PS2X_THREADS".into(), "vu".into());
+        assert_eq!(build_env_with(&game, &RunOptions::default(), &no_env)["PS2X_THREADS"], "vu");
+        assert!(!build_env_with(&game, &off, &no_env).contains_key("PS2X_THREADS"));
     }
 
     #[test]

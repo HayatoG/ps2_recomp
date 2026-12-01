@@ -95,7 +95,7 @@ launcher registra o aviso quando ignora).
 | `--queue-kb N` | `queue_kb` | `PS2X_GS_QUEUE_KB` | 256..262144; 8192 reduz a latencia de exibicao |
 | `--vsync` | `vsync` | `PS2X_GS_VSYNC` | `1` so quando ligado. Efeito confirmado no runtime (`gs_backend_factory.cpp`): `Present(1, 0)` em hw, hw-serial e d3d11; nenhum nos renderizadores de CPU. Limita o FPS a taxa do monitor |
 | `--hw-cpuframe` | `hw_cpuframe` | `PS2X_GS_HW_CPUFRAME=1` | "capturas (lento)": cada apresentacao devolve tambem um quadro compondo na CPU para as capturas/regressao; so hw/hw-serial (ignorado com aviso nos demais) |
-| `--threads MODO` | `threads` | `PS2X_THREADS` | `off` (nada exportado), `vu`, `vu-verify`, `iop`. **Experimental** (em desenvolvimento; pode ser instavel); o launcher avisa no log ao exportar |
+| `--threads MODO` | `threads` | `PS2X_THREADS` | `off` (desliga, mesmo que o `game.toml` ligue por padrao), `vu`, `vu-verify`, `iop`; sem a opcao vale o `[run.env]` do jogo. **Experimental** (em desenvolvimento; pode ser instavel); o launcher avisa no log ao exportar |
 | `--hw-workers N` | `hw_workers` | `PS2X_GS_HW_WORKERS` | 0..64; 0 desliga; ausente = automatico; so hw/hw-serial |
 | `--fps N` / `--fps-limit N` | `fps` | `PS2X_TARGET_FPS` | 0 = ilimitado (gasta uma thread do driver) |
 | `--widescreen` | `widescreen` | `PS2X_WIDESCREEN=1` | **planejado**: sem efeito no runtime ainda |

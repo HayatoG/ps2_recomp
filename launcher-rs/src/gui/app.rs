@@ -673,7 +673,7 @@ impl App {
                         disabled: None,
                     })
                     .collect();
-                if let Some(v) = widgets::chips(ui, &opts, r.threads.unwrap_or(Threads::Off)) {
+                if let Some(v) = widgets::chips(ui, &opts, r.threads.unwrap_or_else(|| self.cfg.default_threads())) {
                     self.settings.threads = Some(v);
                     self.dirty = true;
                 }

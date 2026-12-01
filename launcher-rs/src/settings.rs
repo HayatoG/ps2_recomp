@@ -321,7 +321,7 @@ impl Settings {
             ("queue_kb", self.queue_kb.map(|n| n.to_string()), "Fila do GS em KiB (PS2X_GS_QUEUE_KB): 256..262144; 8192 reduz a latencia de exibicao. Comentado = padrao."),
             ("vfs_cache_mb", self.vfs_cache_mb.map(|n| n.to_string()), "Cache do VFS em MiB (PS2X_VFS_CACHE_MB): 0 desliga; comentado = automatico."),
             ("hw_cpuframe", self.hw_cpuframe.map(|b| bool_text(b).into()), "Capturas de tela no hw (PS2X_GS_HW_CPUFRAME=1): so para capturas/regressao; LENTO; so hw/hw-serial: 0 | 1."),
-            ("threads", self.threads.map(|t| t.key().into()), "Threads experimentais (PS2X_THREADS): off | vu | vu-verify | iop. Em desenvolvimento; pode ser instavel. off/comentado = nada exportado."),
+            ("threads", self.threads.map(|t| t.key().into()), "Threads experimentais (PS2X_THREADS): off | vu | vu-verify | iop. Em desenvolvimento; pode ser instavel. off desliga (mesmo que o jogo ligue por padrao); comentado = padrao do jogo."),
             ("hw_workers", self.hw_workers.map(|n| n.to_string()), "Threads de trabalho do renderer hw (PS2X_GS_HW_WORKERS): 0 desliga; comentado = automatico; so hw/hw-serial."),
             ("widescreen", self.widescreen.map(|b| bool_text(b).into()), "Planejado (PS2X_WIDESCREEN): ainda sem efeito no runtime: 0 | 1."),
             ("show_window", self.show_window.map(|b| bool_text(b).into()), "1 = abrir esta janela ao iniciar; 0 = jogar direto (use --settings para reabrir)."),
